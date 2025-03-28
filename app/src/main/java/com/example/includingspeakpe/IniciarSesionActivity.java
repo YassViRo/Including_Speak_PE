@@ -51,7 +51,7 @@ public class IniciarSesionActivity extends AppCompatActivity {
         String correo = txtCorreo.getText().toString().trim();
         String contrasena = txtContrasena.getText().toString().trim();
 
-        // Validar campos vacíos
+        // Validar los campos vacíos
         if (correo.isEmpty() || contrasena.isEmpty()) {
             Toast.makeText(this, "Por favor, complete todos los campos", Toast.LENGTH_SHORT).show();
             return;
