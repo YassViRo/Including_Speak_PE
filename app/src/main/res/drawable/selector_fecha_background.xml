@@ -1,0 +1,12 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Color de fondo (transparente en este caso) -->
+    <solid android:color="@android:color/transparent"/>
+
+    <!-- Borde del campo -->
+    <stroke
+        android:width="1dp"
+        android:color="@color/grey"/> <!-- Cambia @color/grey por el color que desees -->
+
+    <!-- Esquinas redondeadas -->
+    <corners android:radius="4dp"/>
+</shape>

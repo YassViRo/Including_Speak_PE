@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- Título -->
+        <TextView
+            android:id="@+id/txtTituloRegistro"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Registrarse"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:gravity="center"
+            android:layout_gravity="center"
+            android:layout_marginBottom="24dp"
+            android:textColor="@color/blue"/>
+
+        <!-- Nombre completo -->
+        <TextView
+            android:id="@+id/etiquetaNombreCompleto"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Nombre completo"
+            android:textSize="16sp"
+            android:layout_marginBottom="8dp"
+            android:textColor="@color/red"/>
+
+        <EditText
+            android:id="@+id/txtNombreCompleto"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Ingresar nombre"
+            android:inputType="textPersonName"
+            android:layout_marginBottom="16dp"/>
+
+        <TextView
+            android:id="@+id/etiquetaGenero"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Género"
+            android:textSize="16sp"
+            android:layout_marginBottom="8dp"
+            android:textColor="@color/red"/>
+
+        <Spinner
+            android:id="@+id/spnGenero"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"/>
+
+        <TextView
+            android:id="@+id/etiquetaFechaNacimiento"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Fecha de nacimiento"
+            android:textSize="16sp"
+            android:layout_marginBottom="8dp"
+            android:textColor="@color/red"/>
+
+        <TextView
+            android:id="@+id/txtFechaNacimiento"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="DD/MM/AAAA"
+            android:textSize="16sp"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackground"
+            android:paddingVertical="12dp"
+            android:layout_marginBottom="16dp"
+            android:gravity="start|center_vertical"
+            android:drawablePadding="8dp"/>
+
+        <TextView
+            android:id="@+id/etiquetaCorreo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Correo electrónico"
+            android:textSize="16sp"
+            android:layout_marginBottom="8dp"
+            android:textColor="@color/red"/>
+
+        <EditText
+            android:id="@+id/txtCorreo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Ingresar correo electrónico"
+            android:inputType="textEmailAddress"
+            android:layout_marginBottom="16dp"/>
+
+        <!-- Número celular -->
+        <TextView
+            android:id="@+id/etiquetaNumeroCelular"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Número celular"
+            android:textSize="16sp"
+            android:layout_marginBottom="8dp"
+            android:textColor="@color/red"/>
+
+        <EditText
+            android:id="@+id/txtNumeroCelular"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Ingresar número celular"
+            android:inputType="phone"
+            android:layout_marginBottom="16dp"/>
+
+        <!-- Contraseña -->
+        <TextView
+            android:id="@+id/etiquetaContrasena"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Contraseña"
+            android:textSize="16sp"
+            android:layout_marginBottom="8dp"
+            android:textColor="@color/red"/>
+
+        <EditText
+            android:id="@+id/txtContrasena"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Ingresar contraseña"
+            android:inputType="textPassword"
+            android:layout_marginBottom="16dp"/>
+
+        <!-- Confirmar contraseña -->
+        <TextView
+            android:id="@+id/etiquetaConfirmarContrasena"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Confirmar contraseña"
+            android:textSize="16sp"
+            android:layout_marginBottom="8dp"
+            android:textColor="@color/red"/>
+
+        <EditText
+            android:id="@+id/txtConfirmarContrasena"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Ingresar confirmación de contraseña"
+            android:inputType="textPassword"
+            android:layout_marginBottom="16dp"/>
+
+        <!-- Botón de registro -->
+        <Button
+            android:id="@+id/btnRegistrar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Registrar"
+            android:layout_marginBottom="16dp"
+            android:backgroundTint="@color/red"/>
+
+        <TextView
+            android:id="@+id/txtEnlaceIniciarSesion"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="¿Ya tienes una cuenta? Inicia sesión aquí"
+            android:textSize="16sp"
+            android:gravity="center"
+            android:layout_gravity="center"
+            android:textColorLink="@color/red"/>
+    </LinearLayout>
+</ScrollView>

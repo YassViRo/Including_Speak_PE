@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/white">
+
+    <!-- Barra superior con íconos de menú y usuario -->
+    <RelativeLayout
+        android:id="@+id/barra_superior"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="16dp"
+        android:background="@color/white"
+        android:elevation="4dp">
+
+        <!-- Ícono de menú (izquierda) -->
+        <ImageView
+            android:id="@+id/ic_menu"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:src="@drawable/ic_menu"
+            android:layout_alignParentStart="true"
+            android:layout_centerVertical="true"/>
+
+        <!-- Ícono de usuario (derecha) -->
+        <ImageView
+            android:id="@+id/ic_usuario"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:src="@drawable/ic_usuario"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"/>
+    </RelativeLayout>
+
+    <!-- Contenedor principal -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:layout_below="@id/barra_superior">
+
+        <!-- Sección 1: Capturar voz y traducir a señas -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:background="@drawable/contorno_background"
+            android:padding="16dp"
+            android:layout_marginBottom="16dp"
+            android:gravity="center">
+
+            <!-- Ícono -->
+            <ImageView
+                android:layout_width="80dp"
+                android:layout_height="80dp"
+                android:src="@drawable/ic_voz_a_senas"
+                android:layout_marginBottom="16dp"/>
+
+            <!-- Título -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Capturar voz y traducir a señas"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="8dp"
+                android:textColor="@color/black"
+                android:gravity="center"/>
+
+            <!-- Descripción -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Recomendado para personas con discapacidad auditiva"
+                android:textSize="14sp"
+                android:layout_marginBottom="16dp"
+                android:textColor="@color/grey"
+                android:gravity="center"/>
+
+            <!-- Botón -->
+            <Button
+                android:id="@+id/btnCapturarVoz"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Iniciar"
+                android:backgroundTint="@color/blue"
+                android:textColor="@color/white"/>
+        </LinearLayout>
+
+        <!-- Sección 2: Capturar señas y traducir a voz -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:background="@drawable/contorno_background"
+            android:padding="16dp"
+            android:gravity="center">
+
+            <!-- Ícono -->
+            <ImageView
+                android:layout_width="80dp"
+                android:layout_height="80dp"
+                android:src="@drawable/ic_senas_a_voz"
+                android:layout_marginBottom="16dp"/>
+
+            <!-- Título -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Capturar señas y traducir a voz"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="8dp"
+                android:textColor="@color/black"
+                android:gravity="center"/>
+
+            <!-- Descripción -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Recomendado para personas oyentes"
+                android:textSize="14sp"
+                android:layout_marginBottom="16dp"
+                android:textColor="@color/grey"
+                android:gravity="center"/>
+
+            <!-- Botón -->
+            <Button
+                android:id="@+id/btnCapturarSeñas"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Iniciar"
+                android:backgroundTint="@color/blue"
+                android:textColor="@color/white"/>
+        </LinearLayout>
+    </LinearLayout>
+</RelativeLayout>
