@@ -1,133 +1,172 @@
 package com.example.includingspeakpe;
 
 import android.app.DatePickerDialog;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.DatePicker;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.includingspeakpe.api.ApiClient;
+import com.example.includingspeakpe.models.RegistroRequest;
+import com.example.includingspeakpe.models.RegistroResponse;
+
 import java.util.Calendar;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class RegistrarseActivity extends AppCompatActivity {
 
-    private TextView txtFechaNacimiento;
-    private EditText txtNombreCompleto, txtCorreo, txtNumeroCelular, txtContrasena, txtConfirmarContrasena;
+    private EditText txtNombres, txtApellidos, txtCorreo, txtContrasena, txtConfirmarContrasena;
     private Spinner spnGenero;
+    private TextView txtFechaNacimiento, txtEnlaceIniciarSesion;
     private Button btnRegistrar;
+    private ImageView imgBack;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_registrarse); // Asegúrate de que el nombre del archivo XML sea correcto
+        setContentView(R.layout.activity_registrarse);
 
-        // Inicializar vistas
-        txtFechaNacimiento = findViewById(R.id.txtFechaNacimiento);
-        txtNombreCompleto = findViewById(R.id.txtNombreCompleto);
+        initializeViews();
+        setupSpinner();
+        setupListeners();
+    }
+
+    private void initializeViews() {
+        txtNombres = findViewById(R.id.txtNombres);
+        txtApellidos = findViewById(R.id.txtApellidos);
         txtCorreo = findViewById(R.id.txtCorreo);
-        txtNumeroCelular = findViewById(R.id.txtNumeroCelular);
         txtContrasena = findViewById(R.id.txtContrasena);
         txtConfirmarContrasena = findViewById(R.id.txtConfirmarContrasena);
         spnGenero = findViewById(R.id.spnGenero);
+        txtFechaNacimiento = findViewById(R.id.txtFechaNacimiento);
         btnRegistrar = findViewById(R.id.btnRegistrar);
+        imgBack = findViewById(R.id.imgBack);
+        txtEnlaceIniciarSesion = findViewById(R.id.txtEnlaceIniciarSesion);
+    }
 
-        // Configurar el Spinner
-        configurarSpinnerGenero();
+    private void setupSpinner() {
+        ArrayAdapter<CharSequence> adapter = ArrayAdapter.createFromResource(
+                this,
+                R.array.opciones_genero,
+                android.R.layout.simple_spinner_item
+        );
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spnGenero.setAdapter(adapter);
+    }
 
-        // Configurar el listener para la fecha de nacimiento
+    private void setupListeners() {
         txtFechaNacimiento.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                mostrarDatePicker();
+                showDatePicker();
             }
         });
 
-        // Configurar el listener para el botón de registro
         btnRegistrar.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 registrarUsuario();
             }
         });
+
+        // Redirigir al hacer clic en la flecha de retroceso
+        imgBack.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent intent = new Intent(RegistrarseActivity.this, IniciarSesionActivity.class);
+                startActivity(intent);
+                finish(); // Cerrar esta actividad para que no regrese cuando se presione el botón de retroceso
+            }
+        });
+
+        // Redirigir al hacer clic en el enlace de iniciar sesión
+        txtEnlaceIniciarSesion.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent intent = new Intent(RegistrarseActivity.this, IniciarSesionActivity.class);
+                startActivity(intent);
+            }
+        });
     }
 
-    private void configurarSpinnerGenero() {
-        // Obtener el arreglo de opciones desde strings.xml
-        ArrayAdapter<CharSequence> adapter = ArrayAdapter.createFromResource(
-                this,
-                R.array.opciones_genero, // ID del arreglo en strings.xml
-                android.R.layout.simple_spinner_item // Layout por defecto para cada item
-        );
-
-        // Especificar el layout para el menú desplegable
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-
-        // Asignar el adaptador al Spinner
-        spnGenero.setAdapter(adapter);
-    }
-
-    private void mostrarDatePicker() {
-        // Obtener la fecha actual
-        final Calendar calendario = Calendar.getInstance();
-        int año = calendario.get(Calendar.YEAR);
-        int mes = calendario.get(Calendar.MONTH);
-        int dia = calendario.get(Calendar.DAY_OF_MONTH);
-
-        // Crear un DatePickerDialog
+    private void showDatePicker() {
+        Calendar calendar = Calendar.getInstance();
         DatePickerDialog datePickerDialog = new DatePickerDialog(
                 this,
                 new DatePickerDialog.OnDateSetListener() {
                     @Override
-                    public void onDateSet(DatePicker view, int añoSeleccionado, int mesSeleccionado, int diaSeleccionado) {
-                        // Formatear la fecha seleccionada
-                        String fechaSeleccionada = diaSeleccionado + "/" + (mesSeleccionado + 1) + "/" + añoSeleccionado;
+                    public void onDateSet(DatePicker view, int year, int month, int dayOfMonth) {
+                        String fechaSeleccionada = String.format("%02d/%02d/%d", dayOfMonth, month + 1, year);
                         txtFechaNacimiento.setText(fechaSeleccionada);
                     }
                 },
-                año, mes, dia
+                calendar.get(Calendar.YEAR),
+                calendar.get(Calendar.MONTH),
+                calendar.get(Calendar.DAY_OF_MONTH)
         );
-
-        // Mostrar el DatePickerDialog
         datePickerDialog.show();
     }
 
     private void registrarUsuario() {
-        // Obtener los valores de los campos
-        String nombreCompleto = txtNombreCompleto.getText().toString().trim();
+        String nombres = txtNombres.getText().toString().trim();
+        String apellidos = txtApellidos.getText().toString().trim();
         String correo = txtCorreo.getText().toString().trim();
-        String numeroCelular = txtNumeroCelular.getText().toString().trim();
-        String contrasena = txtContrasena.getText().toString().trim();
-        String confirmarContrasena = txtConfirmarContrasena.getText().toString().trim();
-        String fechaNacimiento = txtFechaNacimiento.getText().toString().trim();
+        String contrasena = txtContrasena.getText().toString();
+        String confirmarContrasena = txtConfirmarContrasena.getText().toString();
         String genero = spnGenero.getSelectedItem().toString();
+        String fechaNacimiento = txtFechaNacimiento.getText().toString();
 
-        // Validar campos vacíos
-        if (nombreCompleto.isEmpty() || correo.isEmpty() || numeroCelular.isEmpty() ||
-                contrasena.isEmpty() || confirmarContrasena.isEmpty() || fechaNacimiento.isEmpty()) {
-            Toast.makeText(this, "Por favor, complete todos los campos", Toast.LENGTH_SHORT).show();
+        if (nombres.isEmpty() || apellidos.isEmpty() || correo.isEmpty() ||
+                contrasena.isEmpty() || confirmarContrasena.isEmpty() ||
+                fechaNacimiento.equals("DD/MM/AAAA")) {
+            Toast.makeText(this, "Todos los campos son obligatorios", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        // Validar que las contraseñas coincidan
         if (!contrasena.equals(confirmarContrasena)) {
             Toast.makeText(this, "Las contraseñas no coinciden", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        // Validar que se haya seleccionado un género válido
-        if (genero.equals("Seleccione su género")) {
-            Toast.makeText(this, "Por favor, seleccione un género", Toast.LENGTH_SHORT).show();
-            return;
-        }
+        RegistroRequest registroRequest = new RegistroRequest(
+                nombres,
+                apellidos,
+                correo,
+                contrasena,
+                String.valueOf(genero.charAt(0)),
+                fechaNacimiento
+        );
 
-        // Si todo está bien, proceder con el registro
-        Toast.makeText(this, "Registro exitoso", Toast.LENGTH_SHORT).show();
-        // Aquí puedes agregar la lógica para registrar al usuario en tu backend o base de datos
+        ApiClient.getApiService().registro(registroRequest).enqueue(new Callback<RegistroResponse>() {
+            @Override
+            public void onResponse(Call<RegistroResponse> call, Response<RegistroResponse> response) {
+                if (response.isSuccessful()) {
+                    Toast.makeText(RegistrarseActivity.this,
+                            "Registro exitoso", Toast.LENGTH_SHORT).show();
+                    finish();
+                } else {
+                    Toast.makeText(RegistrarseActivity.this,
+                            "Error al registrar usuario", Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onFailure(Call<RegistroResponse> call, Throwable t) {
+                Toast.makeText(RegistrarseActivity.this,
+                        "Error de conexión", Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 }

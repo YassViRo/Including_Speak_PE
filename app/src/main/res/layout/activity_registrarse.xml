@@ -9,6 +9,18 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
+        <!-- Icono de Atrás -->
+        <ImageView
+            android:id="@+id/imgBack"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="start"
+            android:src="@drawable/ic_atras"
+            android:contentDescription="Flecha de retroceso"
+            android:layout_marginBottom="16dp"
+            android:clickable="true"
+            android:focusable="true"/>
+
         <!-- Título -->
         <TextView
             android:id="@+id/txtTituloRegistro"
@@ -22,62 +34,43 @@
             android:layout_marginBottom="24dp"
             android:textColor="@color/blue"/>
 
-        <!-- Nombre completo -->
+        <!-- Nombres -->
         <TextView
-            android:id="@+id/etiquetaNombreCompleto"
+            android:id="@+id/etiquetaNombres"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Nombre completo"
+            android:text="Nombres"
             android:textSize="16sp"
             android:layout_marginBottom="8dp"
             android:textColor="@color/red"/>
 
         <EditText
-            android:id="@+id/txtNombreCompleto"
+            android:id="@+id/txtNombres"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Ingresar nombre"
+            android:hint="Ingresar nombres"
             android:inputType="textPersonName"
             android:layout_marginBottom="16dp"/>
 
+        <!-- Apellidos -->
         <TextView
-            android:id="@+id/etiquetaGenero"
+            android:id="@+id/etiquetaApellidos"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Género"
+            android:text="Apellidos"
             android:textSize="16sp"
             android:layout_marginBottom="8dp"
             android:textColor="@color/red"/>
 
-        <Spinner
-            android:id="@+id/spnGenero"
+        <EditText
+            android:id="@+id/txtApellidos"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:hint="Ingresar apellidos"
+            android:inputType="textPersonName"
             android:layout_marginBottom="16dp"/>
 
-        <TextView
-            android:id="@+id/etiquetaFechaNacimiento"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Fecha de nacimiento"
-            android:textSize="16sp"
-            android:layout_marginBottom="8dp"
-            android:textColor="@color/red"/>
-
-        <TextView
-            android:id="@+id/txtFechaNacimiento"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="DD/MM/AAAA"
-            android:textSize="16sp"
-            android:clickable="true"
-            android:focusable="true"
-            android:background="?attr/selectableItemBackground"
-            android:paddingVertical="12dp"
-            android:layout_marginBottom="16dp"
-            android:gravity="start|center_vertical"
-            android:drawablePadding="8dp"/>
-
+        <!-- Correo electrónico -->
         <TextView
             android:id="@+id/etiquetaCorreo"
             android:layout_width="wrap_content"
@@ -93,24 +86,6 @@
             android:layout_height="wrap_content"
             android:hint="Ingresar correo electrónico"
             android:inputType="textEmailAddress"
-            android:layout_marginBottom="16dp"/>
-
-        <!-- Número celular -->
-        <TextView
-            android:id="@+id/etiquetaNumeroCelular"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Número celular"
-            android:textSize="16sp"
-            android:layout_marginBottom="8dp"
-            android:textColor="@color/red"/>
-
-        <EditText
-            android:id="@+id/txtNumeroCelular"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Ingresar número celular"
-            android:inputType="phone"
             android:layout_marginBottom="16dp"/>
 
         <!-- Contraseña -->
@@ -148,6 +123,46 @@
             android:hint="Ingresar confirmación de contraseña"
             android:inputType="textPassword"
             android:layout_marginBottom="16dp"/>
+
+        <!-- Género -->
+        <TextView
+            android:id="@+id/etiquetaGenero"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Género"
+            android:textSize="16sp"
+            android:layout_marginBottom="8dp"
+            android:textColor="@color/red"/>
+
+        <Spinner
+            android:id="@+id/spnGenero"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"/>
+
+        <!-- Fecha de nacimiento -->
+        <TextView
+            android:id="@+id/etiquetaFechaNacimiento"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Fecha de nacimiento"
+            android:textSize="16sp"
+            android:layout_marginBottom="8dp"
+            android:textColor="@color/red"/>
+
+        <TextView
+            android:id="@+id/txtFechaNacimiento"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="DD/MM/AAAA"
+            android:textSize="16sp"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackground"
+            android:paddingVertical="12dp"
+            android:layout_marginBottom="16dp"
+            android:gravity="start|center_vertical"
+            android:drawablePadding="8dp"/>
 
         <!-- Botón de registro -->
         <Button
