@@ -140,29 +140,46 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"/>
 
-        <!-- Fecha de nacimiento -->
-        <TextView
-            android:id="@+id/etiquetaFechaNacimiento"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Fecha de nacimiento"
-            android:textSize="16sp"
-            android:layout_marginBottom="8dp"
-            android:textColor="@color/red"/>
 
-        <TextView
-            android:id="@+id/txtFechaNacimiento"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="DD/MM/AAAA"
-            android:textSize="16sp"
-            android:clickable="true"
-            android:focusable="true"
-            android:background="?attr/selectableItemBackground"
-            android:paddingVertical="12dp"
-            android:layout_marginBottom="16dp"
-            android:gravity="start|center_vertical"
-            android:drawablePadding="8dp"/>
+            android:orientation="horizontal"
+            android:layout_marginBottom="16dp">
+
+            <!-- Día -->
+            <EditText
+                android:id="@+id/txtDia"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="Día"
+                android:inputType="number"
+                android:maxLength="2"
+                android:layout_marginEnd="8dp"/>
+
+            <!-- Mes -->
+            <EditText
+                android:id="@+id/txtMes"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="Mes"
+                android:inputType="number"
+                android:maxLength="2"
+                android:layout_marginEnd="8dp"/>
+
+            <!-- Año -->
+            <EditText
+                android:id="@+id/txtAnio"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1.5"
+                android:hint="Año"
+                android:inputType="number"
+                android:maxLength="4"/>
+        </LinearLayout>
+
 
         <!-- Botón de registro -->
         <Button

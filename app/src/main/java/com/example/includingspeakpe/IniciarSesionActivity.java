@@ -3,10 +3,10 @@ package com.example.includingspeakpe;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.os.Handler;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -25,8 +25,6 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 public class IniciarSesionActivity extends AppCompatActivity {
-
-
     private EditText txtCorreo, txtContrasena;
     private Button btnIniciarSesion;
     private TextView txtRegistrarse;
@@ -72,10 +70,17 @@ public class IniciarSesionActivity extends AppCompatActivity {
             return;
         }
 
-        // Encriptar la contraseña usando SHA-256
         String contrasenaEncriptada = encriptarSHA256(contrasena);
+        attemptLogin(correo, contrasenaEncriptada, 3); // 3 intentos
+    }
 
-        LoginRequest loginRequest = new LoginRequest(correo, contrasenaEncriptada);
+    private void attemptLogin(final String correo, final String contrasena, final int remainingAttempts) {
+        if (remainingAttempts <= 0) {
+            Toast.makeText(this, "Error al iniciar sesión después de varios intentos", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        LoginRequest loginRequest = new LoginRequest(correo, contrasena);
         ApiClient.getApiService().login(loginRequest).enqueue(new Callback<LoginResponse>() {
             @Override
             public void onResponse(Call<LoginResponse> call, Response<LoginResponse> response) {
@@ -85,8 +90,12 @@ public class IniciarSesionActivity extends AppCompatActivity {
                     startActivity(new Intent(IniciarSesionActivity.this, MenuPrincipalActivity.class));
                     finish();
                 } else {
-                    Toast.makeText(IniciarSesionActivity.this,
-                            "Credenciales incorrectas", Toast.LENGTH_SHORT).show();
+                    new Handler().postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            attemptLogin(correo, contrasena, remainingAttempts - 1);
+                        }
+                    }, 1000);
                 }
             }
 
@@ -101,9 +110,7 @@ public class IniciarSesionActivity extends AppCompatActivity {
     public static String encriptarSHA256(String contrasena) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-
             byte[] hash = digest.digest(contrasena.getBytes());
-
             StringBuilder hexString = new StringBuilder();
             for (byte b : hash) {
                 hexString.append(String.format("%02x", b));
@@ -114,7 +121,6 @@ public class IniciarSesionActivity extends AppCompatActivity {
             return null;
         }
     }
-
 
     private void saveUserData(LoginResponse loginResponse) {
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);

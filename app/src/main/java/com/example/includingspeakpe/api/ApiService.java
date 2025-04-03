@@ -6,9 +6,11 @@ import com.example.includingspeakpe.models.RegistroRequest;
 import com.example.includingspeakpe.models.RegistroResponse;
 import com.example.includingspeakpe.models.ActualizarUsuarioRequest;
 import com.example.includingspeakpe.models.ActualizarUsuarioResponse;
+import com.example.includingspeakpe.models.Usuario;
 
 import retrofit2.Call;
 import retrofit2.http.Body;
+import retrofit2.http.GET;
 import retrofit2.http.Header;
 import retrofit2.http.POST;
 import retrofit2.http.PUT;
@@ -26,5 +28,11 @@ public interface ApiService {
             @Path("id") int id,
             @Header("Authorization") String token,
             @Body ActualizarUsuarioRequest actualizarRequest
+    );
+
+    @GET("api/usuario/{id}")
+    Call<Usuario> obtenerUsuario(
+            @Path("id") int id,
+            @Header("Authorization") String token
     );
 }

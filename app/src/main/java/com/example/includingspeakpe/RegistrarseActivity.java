@@ -1,12 +1,13 @@
 package com.example.includingspeakpe;
 
-import android.app.DatePickerDialog;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.DatePicker;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.Spinner;
@@ -19,8 +20,6 @@ import com.example.includingspeakpe.api.ApiClient;
 import com.example.includingspeakpe.models.RegistroRequest;
 import com.example.includingspeakpe.models.RegistroResponse;
 
-import java.util.Calendar;
-
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -28,8 +27,9 @@ import retrofit2.Response;
 public class RegistrarseActivity extends AppCompatActivity {
 
     private EditText txtNombres, txtApellidos, txtCorreo, txtContrasena, txtConfirmarContrasena;
+    private EditText txtDia, txtMes, txtAnio;
     private Spinner spnGenero;
-    private TextView txtFechaNacimiento, txtEnlaceIniciarSesion;
+    private TextView txtEnlaceIniciarSesion;
     private Button btnRegistrar;
     private ImageView imgBack;
 
@@ -41,6 +41,7 @@ public class RegistrarseActivity extends AppCompatActivity {
         initializeViews();
         setupSpinner();
         setupListeners();
+        setupDateValidation();
     }
 
     private void initializeViews() {
@@ -49,11 +50,69 @@ public class RegistrarseActivity extends AppCompatActivity {
         txtCorreo = findViewById(R.id.txtCorreo);
         txtContrasena = findViewById(R.id.txtContrasena);
         txtConfirmarContrasena = findViewById(R.id.txtConfirmarContrasena);
+        txtDia = findViewById(R.id.txtDia);
+        txtMes = findViewById(R.id.txtMes);
+        txtAnio = findViewById(R.id.txtAnio);
         spnGenero = findViewById(R.id.spnGenero);
-        txtFechaNacimiento = findViewById(R.id.txtFechaNacimiento);
         btnRegistrar = findViewById(R.id.btnRegistrar);
         imgBack = findViewById(R.id.imgBack);
         txtEnlaceIniciarSesion = findViewById(R.id.txtEnlaceIniciarSesion);
+    }
+
+    private void setupDateValidation() {
+        txtDia.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (!s.toString().isEmpty()) {
+                    int dia = Integer.parseInt(s.toString());
+                    if (dia < 1 || dia > 31) {
+                        txtDia.setError("Día inválido");
+                    }
+                }
+            }
+        });
+
+        txtMes.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (!s.toString().isEmpty()) {
+                    int mes = Integer.parseInt(s.toString());
+                    if (mes < 1 || mes > 12) {
+                        txtMes.setError("Mes inválido");
+                    }
+                }
+            }
+        });
+
+        txtAnio.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (!s.toString().isEmpty()) {
+                    int anio = Integer.parseInt(s.toString());
+                    if (anio < 1900 || anio > 2024) {
+                        txtAnio.setError("Año inválido");
+                    }
+                }
+            }
+        });
     }
 
     private void setupSpinner() {
@@ -67,13 +126,6 @@ public class RegistrarseActivity extends AppCompatActivity {
     }
 
     private void setupListeners() {
-        txtFechaNacimiento.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showDatePicker();
-            }
-        });
-
         btnRegistrar.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -81,17 +133,15 @@ public class RegistrarseActivity extends AppCompatActivity {
             }
         });
 
-        // Redirigir al hacer clic en la flecha de retroceso
         imgBack.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 Intent intent = new Intent(RegistrarseActivity.this, IniciarSesionActivity.class);
                 startActivity(intent);
-                finish(); // Cerrar esta actividad para que no regrese cuando se presione el botón de retroceso
+                finish();
             }
         });
 
-        // Redirigir al hacer clic en el enlace de iniciar sesión
         txtEnlaceIniciarSesion.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -101,24 +151,6 @@ public class RegistrarseActivity extends AppCompatActivity {
         });
     }
 
-    private void showDatePicker() {
-        Calendar calendar = Calendar.getInstance();
-        DatePickerDialog datePickerDialog = new DatePickerDialog(
-                this,
-                new DatePickerDialog.OnDateSetListener() {
-                    @Override
-                    public void onDateSet(DatePicker view, int year, int month, int dayOfMonth) {
-                        String fechaSeleccionada = String.format("%02d/%02d/%d", dayOfMonth, month + 1, year);
-                        txtFechaNacimiento.setText(fechaSeleccionada);
-                    }
-                },
-                calendar.get(Calendar.YEAR),
-                calendar.get(Calendar.MONTH),
-                calendar.get(Calendar.DAY_OF_MONTH)
-        );
-        datePickerDialog.show();
-    }
-
     private void registrarUsuario() {
         String nombres = txtNombres.getText().toString().trim();
         String apellidos = txtApellidos.getText().toString().trim();
@@ -126,12 +158,27 @@ public class RegistrarseActivity extends AppCompatActivity {
         String contrasena = txtContrasena.getText().toString();
         String confirmarContrasena = txtConfirmarContrasena.getText().toString();
         String genero = spnGenero.getSelectedItem().toString();
-        String fechaNacimiento = txtFechaNacimiento.getText().toString();
+
+        // Obtener y validar la fecha
+        String dia = txtDia.getText().toString();
+        String mes = txtMes.getText().toString();
+        String anio = txtAnio.getText().toString();
 
         if (nombres.isEmpty() || apellidos.isEmpty() || correo.isEmpty() ||
                 contrasena.isEmpty() || confirmarContrasena.isEmpty() ||
-                fechaNacimiento.equals("DD/MM/AAAA")) {
+                dia.isEmpty() || mes.isEmpty() || anio.isEmpty()) {
             Toast.makeText(this, "Todos los campos son obligatorios", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        // Validar fecha
+        int diaNum = Integer.parseInt(dia);
+        int mesNum = Integer.parseInt(mes);
+        int anioNum = Integer.parseInt(anio);
+
+        if (diaNum < 1 || diaNum > 31 || mesNum < 1 || mesNum > 12 ||
+                anioNum < 1900 || anioNum > 2024) {
+            Toast.makeText(this, "Fecha inválida", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -139,6 +186,9 @@ public class RegistrarseActivity extends AppCompatActivity {
             Toast.makeText(this, "Las contraseñas no coinciden", Toast.LENGTH_SHORT).show();
             return;
         }
+
+        // Formatear la fecha como YYYY-MM-DD
+        String fechaNacimiento = String.format("%04d-%02d-%02d", anioNum, mesNum, diaNum);
 
         RegistroRequest registroRequest = new RegistroRequest(
                 nombres,
@@ -155,7 +205,12 @@ public class RegistrarseActivity extends AppCompatActivity {
                 if (response.isSuccessful()) {
                     Toast.makeText(RegistrarseActivity.this,
                             "Registro exitoso", Toast.LENGTH_SHORT).show();
-                    finish();
+                    new Handler().postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            finish();
+                        }
+                    }, 500);
                 } else {
                     Toast.makeText(RegistrarseActivity.this,
                             "Error al registrar usuario", Toast.LENGTH_SHORT).show();
