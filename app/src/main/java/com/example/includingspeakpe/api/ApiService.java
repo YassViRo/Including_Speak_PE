@@ -17,20 +17,20 @@ import retrofit2.http.PUT;
 import retrofit2.http.Path;
 
 public interface ApiService {
-    @POST("api/auth")
+    @POST("/auth")
     Call<LoginResponse> login(@Body LoginRequest loginRequest);
 
-    @POST("api/registro")
+    @POST("/api_registro")
     Call<RegistroResponse> registro(@Body RegistroRequest registroRequest);
 
-    @PUT("api/usuario/{id}")
+    @PUT("/api_actualizar_usuario/{id}")
     Call<ActualizarUsuarioResponse> actualizarUsuario(
             @Path("id") int id,
             @Header("Authorization") String token,
             @Body ActualizarUsuarioRequest actualizarRequest
     );
 
-    @GET("api/usuario/{id}")
+    @GET("/api_obtener_usuario/{id}")
     Call<Usuario> obtenerUsuario(
             @Path("id") int id,
             @Header("Authorization") String token

@@ -20,6 +20,8 @@ import com.example.includingspeakpe.api.ApiClient;
 import com.example.includingspeakpe.models.RegistroRequest;
 import com.example.includingspeakpe.models.RegistroResponse;
 
+import java.io.IOException;
+
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -202,25 +204,37 @@ public class RegistrarseActivity extends AppCompatActivity {
         ApiClient.getApiService().registro(registroRequest).enqueue(new Callback<RegistroResponse>() {
             @Override
             public void onResponse(Call<RegistroResponse> call, Response<RegistroResponse> response) {
-                if (response.isSuccessful()) {
-                    Toast.makeText(RegistrarseActivity.this,
-                            "Registro exitoso", Toast.LENGTH_SHORT).show();
-                    new Handler().postDelayed(new Runnable() {
-                        @Override
-                        public void run() {
+                if (response.isSuccessful() && response.body() != null) {
+                    RegistroResponse registroResponse = response.body();
+                    if (registroResponse.isExito()) {
+                        Toast.makeText(RegistrarseActivity.this,
+                                "Registro exitoso", Toast.LENGTH_SHORT).show();
+
+                        // Redirigir a IniciarSesionActivity después de 1 segundo
+                        new Handler().postDelayed(() -> {
+                            Intent intent = new Intent(RegistrarseActivity.this, IniciarSesionActivity.class);
+                            startActivity(intent);
                             finish();
-                        }
-                    }, 500);
+                        }, 1000);
+                    } else {
+                        Toast.makeText(RegistrarseActivity.this,
+                                "Error: " + registroResponse.getMensaje(), Toast.LENGTH_SHORT).show();
+                    }
                 } else {
-                    Toast.makeText(RegistrarseActivity.this,
-                            "Error al registrar usuario", Toast.LENGTH_SHORT).show();
+                    try {
+                        String errorBody = response.errorBody() != null ? response.errorBody().string() : "Error desconocido";
+                        Toast.makeText(RegistrarseActivity.this,
+                                "Error en el registro: " + errorBody, Toast.LENGTH_SHORT).show();
+                    } catch (IOException e) {
+                        e.printStackTrace();
+                    }
                 }
             }
 
             @Override
             public void onFailure(Call<RegistroResponse> call, Throwable t) {
                 Toast.makeText(RegistrarseActivity.this,
-                        "Error de conexión", Toast.LENGTH_SHORT).show();
+                        "Error de conexión: " + t.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
     }

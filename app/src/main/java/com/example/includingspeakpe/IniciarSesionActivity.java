@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -17,6 +18,8 @@ import com.example.includingspeakpe.api.ApiClient;
 import com.example.includingspeakpe.models.LoginRequest;
 import com.example.includingspeakpe.models.LoginResponse;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
@@ -70,56 +73,40 @@ public class IniciarSesionActivity extends AppCompatActivity {
             return;
         }
 
-        String contrasenaEncriptada = encriptarSHA256(contrasena);
-        attemptLogin(correo, contrasenaEncriptada, 3); // 3 intentos
-    }
-
-    private void attemptLogin(final String correo, final String contrasena, final int remainingAttempts) {
-        if (remainingAttempts <= 0) {
-            Toast.makeText(this, "Error al iniciar sesión después de varios intentos", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
+        // IMPORTANTE: NO encriptar la contraseña aquí, enviarla tal cual
         LoginRequest loginRequest = new LoginRequest(correo, contrasena);
+
         ApiClient.getApiService().login(loginRequest).enqueue(new Callback<LoginResponse>() {
             @Override
             public void onResponse(Call<LoginResponse> call, Response<LoginResponse> response) {
                 if (response.isSuccessful() && response.body() != null) {
                     LoginResponse loginResponse = response.body();
-                    saveUserData(loginResponse);
-                    startActivity(new Intent(IniciarSesionActivity.this, MenuPrincipalActivity.class));
-                    finish();
+                    if (loginResponse.getAccessToken() != null) {
+                        saveUserData(loginResponse);
+                        Intent intent = new Intent(IniciarSesionActivity.this, MenuPrincipalActivity.class);
+                        startActivity(intent);
+                        finish();
+                    } else {
+                        Toast.makeText(IniciarSesionActivity.this,
+                                "Error: Credenciales inválidas", Toast.LENGTH_SHORT).show();
+                    }
                 } else {
-                    new Handler().postDelayed(new Runnable() {
-                        @Override
-                        public void run() {
-                            attemptLogin(correo, contrasena, remainingAttempts - 1);
-                        }
-                    }, 1000);
+                    try {
+                        String errorBody = response.errorBody() != null ? response.errorBody().string() : "Error desconocido";
+                        Toast.makeText(IniciarSesionActivity.this,
+                                "Error: " + errorBody, Toast.LENGTH_SHORT).show();
+                    } catch (IOException e) {
+                        e.printStackTrace();
+                    }
                 }
             }
 
             @Override
             public void onFailure(Call<LoginResponse> call, Throwable t) {
                 Toast.makeText(IniciarSesionActivity.this,
-                        "Error al iniciar sesión", Toast.LENGTH_SHORT).show();
+                        "Error de conexión: " + t.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
-    }
-
-    public static String encriptarSHA256(String contrasena) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(contrasena.getBytes());
-            StringBuilder hexString = new StringBuilder();
-            for (byte b : hash) {
-                hexString.append(String.format("%02x", b));
-            }
-            return hexString.toString();
-        } catch (NoSuchAlgorithmException e) {
-            e.printStackTrace();
-            return null;
-        }
     }
 
     private void saveUserData(LoginResponse loginResponse) {
@@ -129,6 +116,10 @@ public class IniciarSesionActivity extends AppCompatActivity {
         editor.putInt("userId", loginResponse.getIdUsuario());
         editor.putString("nombre", loginResponse.getNombre());
         editor.putString("imagen", loginResponse.getImagen());
-        editor.apply();
+        editor.apply(); // Usar apply() en lugar de commit() para operación asíncrona
+
+        // Verificación inmediata
+        String token = prefs.getString("token", null);
+        Log.d("AuthDebug", "Token guardado: " + token);
     }
 }
