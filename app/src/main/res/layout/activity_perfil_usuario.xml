@@ -111,7 +111,7 @@
             android:id="@+id/btnGuardar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Guardar Cambios"
+            android:text="Guardar cambios"
             android:layout_marginBottom="16dp"
             android:backgroundTint="@color/red"/>
 

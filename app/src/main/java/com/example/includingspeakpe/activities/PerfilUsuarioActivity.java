@@ -1,9 +1,11 @@
 package com.example.includingspeakpe.activities;
 
 import android.Manifest;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
@@ -21,12 +23,14 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.loader.content.CursorLoader;
 
 import com.bumptech.glide.Glide;
 import com.example.includingspeakpe.R;
 import com.example.includingspeakpe.api.ApiClient;
 import com.example.includingspeakpe.models.ActualizarUsuarioRequest;
 import com.example.includingspeakpe.models.ActualizarUsuarioResponse;
+import com.example.includingspeakpe.models.ImageUploadResponse;
 import com.example.includingspeakpe.models.Usuario;
 
 import java.io.File;
@@ -35,6 +39,9 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
+import okhttp3.MediaType;
+import okhttp3.MultipartBody;
+import okhttp3.RequestBody;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -88,45 +95,68 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
                     public void onResponse(Call<Usuario> call, Response<Usuario> response) {
                         if (response.isSuccessful() && response.body() != null) {
                             Usuario usuario = response.body();
-                            txtNombres.setText(usuario.getNombres());
-                            txtApellidos.setText(usuario.getApellidos());
-                            txtEmail.setText(usuario.getEmail());
-
-                            if (usuario.getImagen() != null && !usuario.getImagen().isEmpty()) {
-                                Glide.with(PerfilUsuarioActivity.this)
-                                        .load(usuario.getImagen())
-                                        .into(imgPerfil);
-                            }
+                            actualizarInterfazUsuario(usuario);
+                        } else {
+                            manejarErrorRespuesta(response);
                         }
                     }
 
                     @Override
                     public void onFailure(Call<Usuario> call, Throwable t) {
                         Toast.makeText(PerfilUsuarioActivity.this,
-                                "Error al cargar datos", Toast.LENGTH_SHORT).show();
+                                "Error de conexión: " + t.getMessage(), Toast.LENGTH_SHORT).show();
                     }
                 });
     }
 
+    private void actualizarInterfazUsuario(Usuario usuario) {
+        txtNombres.setText(usuario.getNombres());
+        txtApellidos.setText(usuario.getApellidos());
+        txtEmail.setText(usuario.getEmail());
+
+        if (usuario.getImagen() != null && !usuario.getImagen().isEmpty()) {
+            Glide.with(this)
+                    .load(usuario.getImagen())
+                    .placeholder(R.drawable.ic_usuario)
+                    .error(R.drawable.ic_usuario)
+                    .into(imgPerfil);
+        }
+    }
+
+    private void manejarErrorRespuesta(Response<?> response) {
+        try {
+            String mensajeError = response.errorBody() != null ?
+                    response.errorBody().string() : "Error desconocido";
+            Toast.makeText(this, mensajeError, Toast.LENGTH_SHORT).show();
+        } catch (IOException e) {
+            Toast.makeText(this, "Error al cargar datos", Toast.LENGTH_SHORT).show();
+        }
+    }
 
     private void setupListeners() {
-        btnGuardar.setOnClickListener(v -> actualizarPerfil());
+        btnGuardar.setOnClickListener(v -> mostrarDialogoConfirmacion());
         btnCambiarImagen.setOnClickListener(v -> showImageSourceDialog());
         imgBack.setOnClickListener(v -> onBackPressed());
     }
 
+    private void mostrarDialogoConfirmacion() {
+        new AlertDialog.Builder(this)
+                .setTitle("Confirmar cambios")
+                .setMessage("¿Está seguro que desea guardar los cambios?")
+                .setPositiveButton("Sí", (dialog, which) -> actualizarPerfil())
+                .setNegativeButton("No", null)
+                .show();
+    }
+
     private void showImageSourceDialog() {
         String[] options = {"Tomar foto", "Elegir de galería"};
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Seleccionar imagen");
-        builder.setItems(options, (dialog, which) -> {
-            if (which == 0) {
-                checkCameraPermission();
-            } else {
-                openGallery();
-            }
-        });
-        builder.show();
+        new AlertDialog.Builder(this)
+                .setTitle("Seleccionar imagen")
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) checkCameraPermission();
+                    else openGallery();
+                })
+                .show();
     }
 
     private void checkCameraPermission() {
@@ -148,6 +178,7 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
                 photoFile = createImageFile();
             } catch (IOException ex) {
                 Toast.makeText(this, "Error al crear archivo", Toast.LENGTH_SHORT).show();
+                return;
             }
 
             if (photoFile != null) {
@@ -178,10 +209,10 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
                                            @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == PERMISSION_REQUEST) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                openCamera();
-            }
+        if (requestCode == PERMISSION_REQUEST &&
+                grantResults.length > 0 &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            openCamera();
         }
     }
 
@@ -202,13 +233,73 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
     }
 
     private void loadImageIntoView(Uri uri) {
-        try {
-            Bitmap bitmap = MediaStore.Images.Media.getBitmap(getContentResolver(), uri);
-            imgPerfil.setImageBitmap(bitmap);
-        } catch (IOException e) {
-            e.printStackTrace();
-            Toast.makeText(this, "Error al cargar imagen", Toast.LENGTH_SHORT).show();
+        if (uri != null) {
+            uploadImage(uri);  // Primero subimos la imagen al servidor
         }
+    }
+
+    private void uploadImage(Uri imageUri) {
+        try {
+            // Convertir Uri a File
+            File imageFile = new File(getRealPathFromURI(imageUri));
+
+            // Crear RequestBody desde el archivo
+            RequestBody requestFile = RequestBody.create(
+                    MediaType.parse(getContentResolver().getType(imageUri)),
+                    imageFile
+            );
+
+            // Crear MultipartBody.Part
+            MultipartBody.Part body = MultipartBody.Part.createFormData(
+                    "image",
+                    imageFile.getName(),
+                    requestFile
+            );
+
+            String token = prefs.getString("token", null);
+
+            // Llamar al endpoint de subida
+            ApiClient.getApiService()
+                    .uploadImage("Bearer " + token, body)
+                    .enqueue(new Callback<ImageUploadResponse>() {
+                        @Override
+                        public void onResponse(Call<ImageUploadResponse> call,
+                                               Response<ImageUploadResponse> response) {
+                            if (response.isSuccessful() && response.body() != null) {
+                                String imageUrl = response.body().getImagenUrl();
+                                // Actualizar la imagen en la UI
+                                Glide.with(PerfilUsuarioActivity.this)
+                                        .load(imageUrl)
+                                        .placeholder(R.drawable.ic_usuario)
+                                        .error(R.drawable.ic_usuario)
+                                        .into(imgPerfil);
+                            } else {
+                                manejarErrorRespuesta(response);
+                            }
+                        }
+
+                        @Override
+                        public void onFailure(Call<ImageUploadResponse> call, Throwable t) {
+                            Toast.makeText(PerfilUsuarioActivity.this,
+                                    "Error al subir imagen: " + t.getMessage(),
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    });
+
+        } catch (Exception e) {
+            Toast.makeText(this, "Error al procesar imagen", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private String getRealPathFromURI(Uri contentUri) {
+        String[] proj = { MediaStore.Images.Media.DATA };
+        CursorLoader loader = new CursorLoader(this, contentUri, proj, null, null, null);
+        Cursor cursor = loader.loadInBackground();
+        int column_index = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA);
+        cursor.moveToFirst();
+        String result = cursor.getString(column_index);
+        cursor.close();
+        return result;
     }
 
     private void actualizarPerfil() {
@@ -216,10 +307,12 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
         String apellidos = txtApellidos.getText().toString().trim();
         String email = txtEmail.getText().toString().trim();
 
-        if (nombres.isEmpty() || apellidos.isEmpty() || email.isEmpty()) {
-            Toast.makeText(this, "Complete todos los campos", Toast.LENGTH_SHORT).show();
-            return;
-        }
+        // Solo actualizamos los campos que han sido modificados
+        ActualizarUsuarioRequest request = new ActualizarUsuarioRequest(
+                nombres.isEmpty() ? null : nombres,
+                apellidos.isEmpty() ? null : apellidos,
+                email.isEmpty() ? null : email,
+                null, null, null);
 
         String token = prefs.getString("token", null);
         int userId = prefs.getInt("userId", -1);
@@ -229,34 +322,32 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
             return;
         }
 
-        // Crear la solicitud de actualización
-        ActualizarUsuarioRequest request = new ActualizarUsuarioRequest(
-                nombres, apellidos, email, null, null, null);
-
         ApiClient.getApiService().actualizarUsuario(userId, "Bearer " + token, request)
                 .enqueue(new Callback<ActualizarUsuarioResponse>() {
                     @Override
                     public void onResponse(Call<ActualizarUsuarioResponse> call,
                                            Response<ActualizarUsuarioResponse> response) {
-                        if (response.isSuccessful()) {
+                        if (response.isSuccessful() && response.body() != null) {
+                            actualizarPreferencias(nombres, apellidos);
                             Toast.makeText(PerfilUsuarioActivity.this,
                                     "Perfil actualizado con éxito", Toast.LENGTH_SHORT).show();
-
-                            // Actualizar SharedPreferences
-                            SharedPreferences.Editor editor = prefs.edit();
-                            editor.putString("nombre", nombres + " " + apellidos);
-                            editor.apply();
+                            finish();
                         } else {
-                            Toast.makeText(PerfilUsuarioActivity.this,
-                                    "Error al actualizar perfil", Toast.LENGTH_SHORT).show();
+                            manejarErrorRespuesta(response);
                         }
                     }
 
                     @Override
                     public void onFailure(Call<ActualizarUsuarioResponse> call, Throwable t) {
                         Toast.makeText(PerfilUsuarioActivity.this,
-                                "Error de conexión", Toast.LENGTH_SHORT).show();
+                                "Error de conexión: " + t.getMessage(), Toast.LENGTH_SHORT).show();
                     }
                 });
+    }
+
+    private void actualizarPreferencias(String nombres, String apellidos) {
+        SharedPreferences.Editor editor = prefs.edit();
+        editor.putString("nombre", nombres + " " + apellidos);
+        editor.apply();
     }
 }
