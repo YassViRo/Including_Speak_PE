@@ -1,10 +1,12 @@
 package com.example.includingspeakpe.activities;
 
+import static android.content.ContentValues.TAG;
+
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.view.MenuItem;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -93,15 +95,39 @@ public class MenuPrincipalActivity extends AppCompatActivity {
         finish();
     }
 
-    private void checkUserSession() {
+    private boolean isTokenExpired() {
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        String token = prefs.getString("token", null);
+        long expirationTime = prefs.getLong("token_expiration", 0);
+        return System.currentTimeMillis() > expirationTime;
+    }
 
-        if (token == null) {
-            Intent intent = new Intent(this, IniciarSesionActivity.class);
-            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            startActivity(intent);
-            finish();
+
+    private void checkUserSession() {
+        try {
+            SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
+            String token = prefs.getString("token", null);
+            String tipoUsuario = prefs.getString("tipo_usuario", null);
+
+            if (token == null || isTokenExpired()) {
+                // Token expirado o no existe, redirigir a login
+                Intent intent = new Intent(this, IniciarSesionActivity.class);
+                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivity(intent);
+                finish();
+                return;
+            }
+
+            // Token válido, verificar tipo de usuario
+            if ("A".equals(tipoUsuario)) {
+                Intent intent = new Intent(this, MenuReportesActivity.class);
+                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivity(intent);
+                finish();
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error en checkExistingSession: " + e.getMessage());
         }
     }
+
+
 }

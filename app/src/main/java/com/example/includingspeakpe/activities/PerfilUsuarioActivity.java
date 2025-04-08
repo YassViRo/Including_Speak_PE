@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -26,6 +27,7 @@ import androidx.core.content.FileProvider;
 import androidx.loader.content.CursorLoader;
 
 import com.bumptech.glide.Glide;
+import com.example.includingspeakpe.IniciarSesionActivity;
 import com.example.includingspeakpe.R;
 import com.example.includingspeakpe.api.ApiClient;
 import com.example.includingspeakpe.models.ActualizarUsuarioRequest;
@@ -89,7 +91,10 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
             return;
         }
 
-        ApiClient.getApiService().obtenerUsuario(userId, "Bearer " + token)
+        // Always add Bearer prefix for API calls
+        String authToken = "Bearer " + token;
+
+        ApiClient.getApiService().obtenerUsuario(userId, authToken)
                 .enqueue(new Callback<Usuario>() {
                     @Override
                     public void onResponse(Call<Usuario> call, Response<Usuario> response) {
@@ -97,16 +102,47 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
                             Usuario usuario = response.body();
                             actualizarInterfazUsuario(usuario);
                         } else {
-                            manejarErrorRespuesta(response);
+                            try {
+                                String errorBody = response.errorBody() != null ?
+                                        response.errorBody().string() : "Error desconocido";
+                                Log.e("API_ERROR", "Error: " + errorBody);
+
+                                if (response.code() == 401) {
+                                    // Token expired or invalid
+                                    Toast.makeText(PerfilUsuarioActivity.this,
+                                            "Sesión expirada. Por favor, inicie sesión nuevamente",
+                                            Toast.LENGTH_SHORT).show();
+                                    logout();
+                                } else {
+                                    Toast.makeText(PerfilUsuarioActivity.this,
+                                            "Error al cargar datos: " + errorBody,
+                                            Toast.LENGTH_SHORT).show();
+                                }
+                            } catch (IOException e) {
+                                e.printStackTrace();
+                            }
                         }
                     }
 
                     @Override
                     public void onFailure(Call<Usuario> call, Throwable t) {
+                        Log.e("API_ERROR", "Error de conexión: " + t.getMessage());
                         Toast.makeText(PerfilUsuarioActivity.this,
-                                "Error de conexión: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                                "Error de conexión: " + t.getMessage(),
+                                Toast.LENGTH_SHORT).show();
                     }
                 });
+    }
+
+    private void logout() {
+        SharedPreferences.Editor editor = prefs.edit();
+        editor.clear();
+        editor.apply();
+
+        Intent intent = new Intent(this, IniciarSesionActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
     }
 
     private void actualizarInterfazUsuario(Usuario usuario) {
@@ -307,7 +343,6 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
         String apellidos = txtApellidos.getText().toString().trim();
         String email = txtEmail.getText().toString().trim();
 
-        // Solo actualizamos los campos que han sido modificados
         ActualizarUsuarioRequest request = new ActualizarUsuarioRequest(
                 nombres.isEmpty() ? null : nombres,
                 apellidos.isEmpty() ? null : apellidos,
@@ -322,7 +357,10 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
             return;
         }
 
-        ApiClient.getApiService().actualizarUsuario(userId, "Bearer " + token, request)
+        // Make sure token has "Bearer " prefix
+        String authToken = token.startsWith("Bearer ") ? token : "Bearer " + token;
+
+        ApiClient.getApiService().actualizarUsuario(userId, authToken, request)
                 .enqueue(new Callback<ActualizarUsuarioResponse>() {
                     @Override
                     public void onResponse(Call<ActualizarUsuarioResponse> call,
@@ -333,14 +371,25 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
                                     "Perfil actualizado con éxito", Toast.LENGTH_SHORT).show();
                             finish();
                         } else {
-                            manejarErrorRespuesta(response);
+                            try {
+                                String errorBody = response.errorBody() != null ?
+                                        response.errorBody().string() : "Error desconocido";
+                                Log.e("API_ERROR", "Error: " + errorBody);
+                                Toast.makeText(PerfilUsuarioActivity.this,
+                                        "Error al actualizar: " + errorBody,
+                                        Toast.LENGTH_SHORT).show();
+                            } catch (IOException e) {
+                                e.printStackTrace();
+                            }
                         }
                     }
 
                     @Override
                     public void onFailure(Call<ActualizarUsuarioResponse> call, Throwable t) {
+                        Log.e("API_ERROR", "Error de conexión: " + t.getMessage());
                         Toast.makeText(PerfilUsuarioActivity.this,
-                                "Error de conexión: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                                "Error de conexión: " + t.getMessage(),
+                                Toast.LENGTH_SHORT).show();
                     }
                 });
     }

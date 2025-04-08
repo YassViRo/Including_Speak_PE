@@ -14,7 +14,7 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        android:layout_marginTop="20dp"/>
+        android:layout_marginTop="60dp"/>
 
     <TextView
         android:id="@+id/txtTituloIncludingSpeak"
@@ -108,8 +108,9 @@
         android:layout_height="wrap_content"
         android:text="¿No tienes una cuenta?, registrate aquí"
         app:layout_constraintTop_toBottomOf="@id/btnIniciarSesion"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        android:layout_marginTop="20dp"/>
+        android:layout_marginBottom="60dp"/>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

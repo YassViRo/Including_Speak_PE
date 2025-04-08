@@ -31,8 +31,7 @@
         <activity android:name=".RegistrarseActivity" />
         <activity android:name=".activities.MenuPrincipalActivity" />
         <activity android:name=".activities.PerfilUsuarioActivity" />
-
-        <!-- FileProvider for camera -->
+        <activity android:name=".activities.MenuReportesActivity" android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
