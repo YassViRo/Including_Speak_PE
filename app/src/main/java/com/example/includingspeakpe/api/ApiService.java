@@ -1,5 +1,8 @@
 package com.example.includingspeakpe.api;
 
+import com.example.includingspeakpe.models.ApiResponse;
+import com.example.includingspeakpe.models.CambiarPasswordRequest;
+import com.example.includingspeakpe.models.EnviarCodigoRequest;
 import com.example.includingspeakpe.models.ImageUploadResponse;
 import com.example.includingspeakpe.models.LoginRequest;
 import com.example.includingspeakpe.models.LoginResponse;
@@ -8,6 +11,7 @@ import com.example.includingspeakpe.models.RegistroResponse;
 import com.example.includingspeakpe.models.ActualizarUsuarioRequest;
 import com.example.includingspeakpe.models.ActualizarUsuarioResponse;
 import com.example.includingspeakpe.models.Usuario;
+import com.example.includingspeakpe.models.VerificarCodigoRequest;
 
 import okhttp3.MultipartBody;
 import retrofit2.Call;
@@ -46,4 +50,13 @@ public interface ApiService {
             @Header("Authorization") String token,
             @Part MultipartBody.Part image
     );
+
+    @POST("/api_enviar_codigo_registro")
+    Call<ApiResponse> enviarCodigoRegistro(@Body EnviarCodigoRequest request);
+
+    @POST("/api_verificar_codigo")
+    Call<ApiResponse> verificarCodigo(@Body VerificarCodigoRequest request);
+
+    @POST("/api_recuperar_password")
+    Call<ApiResponse> cambiarPassword(@Body CambiarPasswordRequest request);
 }

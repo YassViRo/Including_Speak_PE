@@ -30,6 +30,8 @@ public class IniciarSesionActivity extends AppCompatActivity {
     private Button btnIniciarSesion;
     private TextView txtRegistrarse;
 
+    private TextView txtRecuperarContrasena;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         try {
@@ -49,6 +51,7 @@ public class IniciarSesionActivity extends AppCompatActivity {
         txtContrasena = findViewById(R.id.txtContrasena);
         btnIniciarSesion = findViewById(R.id.btnIniciarSesion);
         txtRegistrarse = findViewById(R.id.txtRegistrarse);
+        txtRecuperarContrasena = findViewById(R.id.txtRecuperarContrasena);
     }
 
     private void setupListeners() {
@@ -56,6 +59,11 @@ public class IniciarSesionActivity extends AppCompatActivity {
         txtRegistrarse.setOnClickListener(v ->
                 startActivity(new Intent(IniciarSesionActivity.this, RegistrarseActivity.class))
         );
+        txtRecuperarContrasena.setOnClickListener(v -> {
+            Intent intent = new Intent(IniciarSesionActivity.this,
+                    RecuperarPasswordActivity.class);
+            startActivity(intent);
+        });
     }
 
     private void checkExistingSession() {

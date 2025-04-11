@@ -19,6 +19,8 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.includingspeakpe.api.ApiClient;
+import com.example.includingspeakpe.models.ApiResponse;
+import com.example.includingspeakpe.models.EnviarCodigoRequest;
 import com.example.includingspeakpe.models.RegistroRequest;
 import com.example.includingspeakpe.models.RegistroResponse;
 
@@ -183,9 +185,15 @@ public class RegistrarseActivity extends AppCompatActivity {
         }
 
         // Validar fecha
-        int diaNum = Integer.parseInt(dia);
-        int mesNum = Integer.parseInt(mes);
-        int anioNum = Integer.parseInt(anio);
+        int diaNum, mesNum, anioNum;
+        try {
+            diaNum = Integer.parseInt(dia);
+            mesNum = Integer.parseInt(mes);
+            anioNum = Integer.parseInt(anio);
+        } catch (NumberFormatException e) {
+            Toast.makeText(this, "Fecha inválida", Toast.LENGTH_SHORT).show();
+            return;
+        }
 
         if (diaNum < 1 || diaNum > 31 || mesNum < 1 || mesNum > 12 ||
                 anioNum < 1900 || anioNum > 2024) {
@@ -201,51 +209,36 @@ public class RegistrarseActivity extends AppCompatActivity {
         // Formatear la fecha como YYYY-MM-DD
         String fechaNacimiento = String.format("%04d-%02d-%02d", anioNum, mesNum, diaNum);
 
-        RegistroRequest registroRequest = new RegistroRequest(
-                nombres,
-                apellidos,
-                correo,
-                contrasena,
-                String.valueOf(genero.charAt(0)),
-                fechaNacimiento,
-                discapacidadAuditiva
-        );
-
-        ApiClient.getApiService().registro(registroRequest).enqueue(new Callback<RegistroResponse>() {
-            @Override
-            public void onResponse(Call<RegistroResponse> call, Response<RegistroResponse> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    RegistroResponse registroResponse = response.body();
-                    if (registroResponse.isExito()) {
-                        Toast.makeText(RegistrarseActivity.this,
-                                "Registro exitoso", Toast.LENGTH_SHORT).show();
-
-                        // Redirigir a IniciarSesionActivity después de 1 segundo
-                        new Handler().postDelayed(() -> {
-                            Intent intent = new Intent(RegistrarseActivity.this, IniciarSesionActivity.class);
+        // Enviar código de verificación
+        EnviarCodigoRequest codigoRequest = new EnviarCodigoRequest(correo);
+        ApiClient.getApiService().enviarCodigoRegistro(codigoRequest)
+                .enqueue(new Callback<ApiResponse>() {
+                    @Override
+                    public void onResponse(Call<ApiResponse> call, Response<ApiResponse> response) {
+                        if (response.isSuccessful() && response.body() != null && response.body().isExito()) {
+                            // Abrir VerificarCodigoActivity
+                            Intent intent = new Intent(RegistrarseActivity.this, VerificarCodigoActivity.class);
+                            intent.putExtra("correo", correo);
+                            intent.putExtra("nombres", nombres);
+                            intent.putExtra("apellidos", apellidos);
+                            intent.putExtra("contrasena", contrasena);
+                            intent.putExtra("genero", String.valueOf(genero.charAt(0)));
+                            intent.putExtra("fechaNacimiento", fechaNacimiento);
+                            intent.putExtra("discapacidadAuditiva", discapacidadAuditiva);
                             startActivity(intent);
-                            finish();
-                        }, 1000);
-                    } else {
-                        Toast.makeText(RegistrarseActivity.this,
-                                "Error: " + registroResponse.getMensaje(), Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(RegistrarseActivity.this,
+                                    "Error al enviar código de verificación",
+                                    Toast.LENGTH_SHORT).show();
+                        }
                     }
-                } else {
-                    try {
-                        String errorBody = response.errorBody() != null ? response.errorBody().string() : "Error desconocido";
-                        Toast.makeText(RegistrarseActivity.this,
-                                "Error en el registro: " + errorBody, Toast.LENGTH_SHORT).show();
-                    } catch (IOException e) {
-                        e.printStackTrace();
-                    }
-                }
-            }
 
-            @Override
-            public void onFailure(Call<RegistroResponse> call, Throwable t) {
-                Toast.makeText(RegistrarseActivity.this,
-                        "Error de conexión: " + t.getMessage(), Toast.LENGTH_SHORT).show();
-            }
-        });
+                    @Override
+                    public void onFailure(Call<ApiResponse> call, Throwable t) {
+                        Toast.makeText(RegistrarseActivity.this,
+                                "Error de conexión: " + t.getMessage(),
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
     }
 }

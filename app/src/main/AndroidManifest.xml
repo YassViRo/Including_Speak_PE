@@ -32,6 +32,9 @@
         <activity android:name=".activities.MenuPrincipalActivity" />
         <activity android:name=".activities.PerfilUsuarioActivity" />
         <activity android:name=".activities.MenuReportesActivity" android:exported="false" />
+        <activity android:name=".VerificarCodigoActivity" />
+        <activity android:name=".RecuperarPasswordActivity" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
