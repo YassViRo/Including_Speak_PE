@@ -15,21 +15,72 @@ import android.widget.PopupMenu;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.bumptech.glide.Glide;
 import com.example.includingspeakpe.IniciarSesionActivity;
 import com.example.includingspeakpe.R;
+import com.example.includingspeakpe.api.ApiClient;
+import com.example.includingspeakpe.models.Usuario;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class MenuPrincipalActivity extends AppCompatActivity {
+
     private ImageView icUsuario, icMenu;
     private Button btnCapturarVoz, btnCapturarSenas;
+    private SharedPreferences prefs;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_menu_principal);
 
+        prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
         initializeViews();
         setupListeners();
         checkUserSession();
+        loadUserImage();
+    }
+
+    private void loadUserImage() {
+        String token = prefs.getString("token", null);
+        int userId = prefs.getInt("userId", -1);
+
+        if (token == null || userId == -1) {
+            return;
+        }
+
+        String authToken = "Bearer " + token;
+
+        ApiClient.getApiService().obtenerUsuario(userId, authToken)
+                .enqueue(new Callback<Usuario>() {
+                    @Override
+                    public void onResponse(Call<Usuario> call, Response<Usuario> response) {
+                        if (response.isSuccessful() && response.body() != null) {
+                            Usuario usuario = response.body();
+                            if (usuario.getImagen() != null && !usuario.getImagen().isEmpty()) {
+                                Glide.with(MenuPrincipalActivity.this)
+                                        .load(usuario.getImagen())
+                                        .placeholder(R.drawable.ic_usuario)
+                                        .error(R.drawable.ic_usuario)
+                                        .circleCrop()
+                                        .into(icUsuario);
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(Call<Usuario> call, Throwable t) {
+                        Log.e(TAG, "Error loading user image: " + t.getMessage());
+                    }
+                });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        loadUserImage();
     }
 
     private void initializeViews() {

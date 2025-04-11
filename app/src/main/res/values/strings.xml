@@ -1,10 +1,7 @@
 <resources>
     <string name="app_name">Including Speak PE</string>
     <string-array name="opciones_genero">
-        <item>Seleccione su género</item>
         <item>Masculino</item>
         <item>Femenino</item>
-        <item>Otro</item>
-        <item>Prefiero no decir</item>
     </string-array>
 </resources>

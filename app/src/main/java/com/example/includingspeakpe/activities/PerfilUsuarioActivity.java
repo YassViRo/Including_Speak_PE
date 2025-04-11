@@ -236,8 +236,22 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
         return image;
     }
 
+    private static final int STORAGE_PERMISSION_REQUEST = 101;
+
     private void openGallery() {
-        Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.READ_EXTERNAL_STORAGE},
+                    STORAGE_PERMISSION_REQUEST);
+        } else {
+            launchGallery();
+        }
+    }
+
+    private void launchGallery() {
+        Intent intent = new Intent(Intent.ACTION_PICK);
+        intent.setType("image/*");
         startActivityForResult(intent, PICK_IMAGE_REQUEST);
     }
 
@@ -249,6 +263,10 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
                 grantResults.length > 0 &&
                 grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             openCamera();
+        } else if (requestCode == STORAGE_PERMISSION_REQUEST &&
+                grantResults.length > 0 &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            launchGallery();
         }
     }
 
@@ -257,16 +275,40 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
         super.onActivityResult(requestCode, resultCode, data);
 
         if (resultCode == RESULT_OK) {
-            if (requestCode == PICK_IMAGE_REQUEST && data != null) {
-                imageUri = data.getData();
-                loadImageIntoView(imageUri);
-            } else if (requestCode == CAMERA_REQUEST) {
-                File f = new File(currentPhotoPath);
-                imageUri = Uri.fromFile(f);
-                loadImageIntoView(imageUri);
+            try {
+                if (requestCode == PICK_IMAGE_REQUEST && data != null) {
+                    // Show loading indicator
+                    Toast.makeText(this, "Cargando imagen...", Toast.LENGTH_SHORT).show();
+
+                    imageUri = data.getData();
+                    // Show preview immediately while uploading
+                    Glide.with(this)
+                            .load(imageUri)
+                            .placeholder(R.drawable.ic_usuario)
+                            .into(imgPerfil);
+
+                    loadImageIntoView(imageUri);
+
+                } else if (requestCode == CAMERA_REQUEST) {
+                    File f = new File(currentPhotoPath);
+                    imageUri = Uri.fromFile(f);
+
+                    // Show preview immediately while uploading
+                    Glide.with(this)
+                            .load(imageUri)
+                            .placeholder(R.drawable.ic_usuario)
+                            .into(imgPerfil);
+
+                    loadImageIntoView(imageUri);
+                }
+            } catch (Exception e) {
+                Toast.makeText(this, "Error al cargar la imagen: " + e.getMessage(),
+                        Toast.LENGTH_SHORT).show();
+                Log.e("ImageUpload", "Error: " + e.getMessage());
             }
         }
     }
+
 
     private void loadImageIntoView(Uri uri) {
         if (uri != null) {
@@ -276,8 +318,17 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
 
     private void uploadImage(Uri imageUri) {
         try {
-            // Convertir Uri a File
-            File imageFile = new File(getRealPathFromURI(imageUri));
+            String realPath = getRealPathFromURI(imageUri);
+            if (realPath == null) {
+                Toast.makeText(this, "No se pudo obtener la ruta de la imagen", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            File imageFile = new File(realPath);
+            if (!imageFile.exists()) {
+                Toast.makeText(this, "No se pudo encontrar el archivo de imagen", Toast.LENGTH_SHORT).show();
+                return;
+            }
 
             // Crear RequestBody desde el archivo
             RequestBody requestFile = RequestBody.create(
@@ -309,6 +360,8 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
                                         .placeholder(R.drawable.ic_usuario)
                                         .error(R.drawable.ic_usuario)
                                         .into(imgPerfil);
+                                Toast.makeText(PerfilUsuarioActivity.this,
+                                        "Imagen actualizada con éxito", Toast.LENGTH_SHORT).show();
                             } else {
                                 manejarErrorRespuesta(response);
                             }
@@ -323,19 +376,27 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
                     });
 
         } catch (Exception e) {
-            Toast.makeText(this, "Error al procesar imagen", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Error al procesar imagen: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            Log.e("PerfilUsuario", "Error processing image: " + e.getMessage());
         }
     }
 
     private String getRealPathFromURI(Uri contentUri) {
-        String[] proj = { MediaStore.Images.Media.DATA };
-        CursorLoader loader = new CursorLoader(this, contentUri, proj, null, null, null);
-        Cursor cursor = loader.loadInBackground();
-        int column_index = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA);
-        cursor.moveToFirst();
-        String result = cursor.getString(column_index);
-        cursor.close();
-        return result;
+        try {
+            String[] projection = {MediaStore.Images.Media.DATA};
+            Cursor cursor = getContentResolver().query(contentUri, projection, null, null, null);
+            if (cursor == null) {
+                return contentUri.getPath();
+            }
+            int column_index = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA);
+            cursor.moveToFirst();
+            String path = cursor.getString(column_index);
+            cursor.close();
+            return path;
+        } catch (Exception e) {
+            Log.e("PerfilUsuario", "Error getting real path: " + e.getMessage());
+            return null;
+        }
     }
 
     private void actualizarPerfil() {

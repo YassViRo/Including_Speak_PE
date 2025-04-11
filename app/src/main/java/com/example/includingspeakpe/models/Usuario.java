@@ -11,7 +11,9 @@ public class Usuario {
 
     private String tipo_usuario;
 
-    public Usuario(int id, String nombres, String apellidos, String email, String genero, String fechaNacimiento, String imagen, String tipo_usuario) {
+    private String discapacidad_auditiva;
+
+    public Usuario(int id, String nombres, String apellidos, String email, String genero, String fechaNacimiento, String imagen, String tipo_usuario, String discapacidad_auditiva) {
         this.id = id;
         this.nombres = nombres;
         this.apellidos = apellidos;
@@ -20,6 +22,7 @@ public class Usuario {
         this.fechaNacimiento = fechaNacimiento;
         this.imagen = imagen;
         this.tipo_usuario = tipo_usuario;
+        this.discapacidad_auditiva = discapacidad_auditiva;
     }
 
     public int getId() {
@@ -84,5 +87,13 @@ public class Usuario {
 
     public void setTipo_usuario(String tipo_usuario) {
         this.tipo_usuario = tipo_usuario;
+    }
+
+    public String getDiscapacidad_auditiva() {
+        return discapacidad_auditiva;
+    }
+
+    public void setDiscapacidad_auditiva(String discapacidad_auditiva) {
+        this.discapacidad_auditiva = discapacidad_auditiva;
     }
 }

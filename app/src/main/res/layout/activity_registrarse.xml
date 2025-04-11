@@ -129,7 +129,7 @@
             android:id="@+id/etiquetaGenero"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Género"
+            android:text="Sexo"
             android:textSize="16sp"
             android:layout_marginBottom="8dp"
             android:textColor="@color/red"/>
@@ -139,6 +139,45 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"/>
+
+        <TextView
+            android:id="@+id/etiquetaDiscapacidad"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="¿Presenta alguna discapacidad auditiva?"
+            android:textSize="16sp"
+            android:layout_marginBottom="8dp"
+            android:textColor="@color/red"/>
+
+        <RadioGroup
+            android:id="@+id/rgDiscapacidad"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="16dp">
+
+            <RadioButton
+                android:id="@+id/rbSi"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Sí"
+                android:layout_marginEnd="16dp"/>
+
+            <RadioButton
+                android:id="@+id/rbNo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="No"/>
+        </RadioGroup>
+
+        <TextView
+            android:id="@+id/etiquetaFechaNacimiento"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Fecha de nacimiento"
+            android:textSize="16sp"
+            android:layout_marginBottom="8dp"
+            android:textColor="@color/red"/>
 
 
         <LinearLayout

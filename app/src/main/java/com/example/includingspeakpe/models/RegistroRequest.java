@@ -21,29 +21,73 @@ public class RegistroRequest {
     @SerializedName("fecha_nacimiento")
     private String fechaNacimiento;
 
+    @SerializedName("discapacidad_auditiva")
+    private String discapacidadAuditiva;
+
     public RegistroRequest(String nombres, String apellidos, String email,
-                           String contrasena, String genero, String fechaNacimiento) {
+                           String contrasena, String genero, String fechaNacimiento, String discapacidadAuditiva) {
         this.nombres = nombres;
         this.apellidos = apellidos;
         this.email = email;
         this.contrasena = contrasena;
         this.genero = genero;
         this.fechaNacimiento = fechaNacimiento;
+        this.discapacidadAuditiva = discapacidadAuditiva;
     }
 
-    // Getters
-    public String getNombres() { return nombres; }
-    public String getApellidos() { return apellidos; }
-    public String getEmail() { return email; }
-    public String getContrasena() { return contrasena; }
-    public String getGenero() { return genero; }
-    public String getFechaNacimiento() { return fechaNacimiento; }
+    public String getNombres() {
+        return nombres;
+    }
 
-    // Setters
-    public void setNombres(String nombres) { this.nombres = nombres; }
-    public void setApellidos(String apellidos) { this.apellidos = apellidos; }
-    public void setEmail(String email) { this.email = email; }
-    public void setContrasena(String contrasena) { this.contrasena = contrasena; }
-    public void setGenero(String genero) { this.genero = genero; }
-    public void setFechaNacimiento(String fechaNacimiento) { this.fechaNacimiento = fechaNacimiento; }
+    public void setNombres(String nombres) {
+        this.nombres = nombres;
+    }
+
+    public String getApellidos() {
+        return apellidos;
+    }
+
+    public void setApellidos(String apellidos) {
+        this.apellidos = apellidos;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getContrasena() {
+        return contrasena;
+    }
+
+    public void setContrasena(String contrasena) {
+        this.contrasena = contrasena;
+    }
+
+    public String getGenero() {
+        return genero;
+    }
+
+    public void setGenero(String genero) {
+        this.genero = genero;
+    }
+
+    public String getFechaNacimiento() {
+        return fechaNacimiento;
+    }
+
+    public void setFechaNacimiento(String fechaNacimiento) {
+        this.fechaNacimiento = fechaNacimiento;
+    }
+
+    public String getDiscapacidadAuditiva() {
+        return discapacidadAuditiva;
+    }
+
+    public void setDiscapacidadAuditiva(String discapacidadAuditiva) {
+        this.discapacidadAuditiva = discapacidadAuditiva;
+    }
 }

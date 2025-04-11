@@ -10,6 +10,8 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -35,6 +37,9 @@ public class RegistrarseActivity extends AppCompatActivity {
     private Button btnRegistrar;
     private ImageView imgBack;
 
+    private RadioGroup rgDiscapacidad;
+    private RadioButton rbSi, rbNo;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -59,6 +64,9 @@ public class RegistrarseActivity extends AppCompatActivity {
         btnRegistrar = findViewById(R.id.btnRegistrar);
         imgBack = findViewById(R.id.imgBack);
         txtEnlaceIniciarSesion = findViewById(R.id.txtEnlaceIniciarSesion);
+        rgDiscapacidad = findViewById(R.id.rgDiscapacidad);
+        rbSi = findViewById(R.id.rbSi);
+        rbNo = findViewById(R.id.rbNo);
     }
 
     private void setupDateValidation() {
@@ -160,6 +168,7 @@ public class RegistrarseActivity extends AppCompatActivity {
         String contrasena = txtContrasena.getText().toString();
         String confirmarContrasena = txtConfirmarContrasena.getText().toString();
         String genero = spnGenero.getSelectedItem().toString();
+        String discapacidadAuditiva = rbSi.isChecked() ? "S" : "N";
 
         // Obtener y validar la fecha
         String dia = txtDia.getText().toString();
@@ -198,7 +207,8 @@ public class RegistrarseActivity extends AppCompatActivity {
                 correo,
                 contrasena,
                 String.valueOf(genero.charAt(0)),
-                fechaNacimiento
+                fechaNacimiento,
+                discapacidadAuditiva
         );
 
         ApiClient.getApiService().registro(registroRequest).enqueue(new Callback<RegistroResponse>() {
