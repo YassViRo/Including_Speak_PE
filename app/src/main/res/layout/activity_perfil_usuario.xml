@@ -44,14 +44,6 @@
             android:layout_marginBottom="16dp"
             android:scaleType="centerCrop"/>
 
-        <!-- Botón para seleccionar o tomar una foto -->
-        <Button
-            android:id="@+id/btnCambiarImagen"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Cambiar foto"
-            android:layout_marginBottom="16dp"/>
-
         <!-- Nombres -->
         <TextView
             android:id="@+id/etiquetaNombres"

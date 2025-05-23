@@ -78,7 +78,6 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
         imgPerfil = findViewById(R.id.imgPerfil);
         imgBack = findViewById(R.id.imgBack);
         btnGuardar = findViewById(R.id.btnGuardar);
-        btnCambiarImagen = findViewById(R.id.btnCambiarImagen);
     }
 
     private void loadUserData() {
@@ -171,7 +170,6 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
 
     private void setupListeners() {
         btnGuardar.setOnClickListener(v -> mostrarDialogoConfirmacion());
-        btnCambiarImagen.setOnClickListener(v -> showImageSourceDialog());
         imgBack.setOnClickListener(v -> onBackPressed());
     }
 

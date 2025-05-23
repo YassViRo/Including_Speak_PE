@@ -34,6 +34,10 @@
         <activity android:name=".activities.MenuReportesActivity" android:exported="false" />
         <activity android:name=".VerificarCodigoActivity" />
         <activity android:name=".RecuperarPasswordActivity" />
+        <activity android:name=".activities.CapturarSenasActivity" />
+        <activity
+            android:name=".activities.VerificarCamaraActivity"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
