@@ -72,13 +72,40 @@ public class IniciarSesionActivity extends AppCompatActivity {
             String token = prefs.getString("token", null);
             String tipoUsuario = prefs.getString("tipo_usuario", null);
 
-            if (token != null && tipoUsuario != null) {
+            // Verificar si el token o tipoUsuario son nulos o vacíos, y eliminar los datos si es así
+            if (token == null || tipoUsuario == null || token.isEmpty() || tipoUsuario.isEmpty()) {
+                Log.d(TAG, "No se encontró sesión activa o la sesión es inválida. Eliminando datos.");
+
+                // Eliminar los datos de sesión en SharedPreferences
+                SharedPreferences.Editor editor = prefs.edit();
+                editor.remove("token");
+                editor.remove("userId");
+                editor.remove("nombre");
+                editor.remove("imagen");
+                editor.remove("tipo_usuario");
+                editor.remove("token_expiration");
+                editor.apply();  // Guardar los cambios
+
+            } else {
+                // Si la sesión es válida, redirigir según el tipo de usuario
+                Log.d(TAG, "Sesión detectada. Redirigiendo...");
                 redirectBasedOnUserType(tipoUsuario);
             }
         } catch (Exception e) {
             Log.e(TAG, "Error en checkExistingSession: " + e.getMessage());
+            // En caso de error, eliminar los datos de sesión como medida de seguridad
+            SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
+            SharedPreferences.Editor editor = prefs.edit();
+            editor.clear(); // Eliminar todos los datos de SharedPreferences
+            editor.apply();
+
+            // Notificar al usuario sobre el error
+            Toast.makeText(this, "Error al verificar sesión. La aplicación se cerrará.", Toast.LENGTH_SHORT).show();
+            finish(); // Finalizar la actividad si hubo un error crítico
         }
     }
+
+
 
     private void iniciarSesion() {
         String correo = txtCorreo.getText().toString().trim();
@@ -106,14 +133,14 @@ public class IniciarSesionActivity extends AppCompatActivity {
                             saveUserData(loginResponse);
                         } else {
                             Toast.makeText(IniciarSesionActivity.this,
-                                    "Error: Token de acceso no válido", Toast.LENGTH_SHORT).show();
+                                    "Error: Usuario no encontrado", Toast.LENGTH_SHORT).show();
                         }
                     } else {
                         String errorBody = response.errorBody() != null ?
                                 response.errorBody().string() : "Error desconocido";
                         Log.e(TAG, "Error en respuesta: " + errorBody);
                         Toast.makeText(IniciarSesionActivity.this,
-                                "Error: " + errorBody, Toast.LENGTH_SHORT).show();
+                                "Error: Usuario no encontrado", Toast.LENGTH_SHORT).show();
                     }
                 } catch (Exception e) {
                     Log.e(TAG, "Error procesando respuesta: " + e.getMessage());
@@ -131,6 +158,7 @@ public class IniciarSesionActivity extends AppCompatActivity {
             }
         });
     }
+
 
     private void saveUserData(LoginResponse loginResponse) {
         try {
