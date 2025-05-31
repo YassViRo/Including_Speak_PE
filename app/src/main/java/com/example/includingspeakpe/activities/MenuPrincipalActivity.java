@@ -94,7 +94,7 @@ public class MenuPrincipalActivity extends AppCompatActivity {
     private void setupListeners() {
         icUsuario.setOnClickListener(v -> showUserMenu(v));
         btnCapturarVoz.setOnClickListener(v -> {
-            Intent intent = new Intent(MenuPrincipalActivity.this, VerificarCamaraActivity.class);
+            Intent intent = new Intent(MenuPrincipalActivity.this, SimpleHandDetectionActivity.class);
             startActivity(intent);
         });
         btnCapturarSenas.setOnClickListener(v -> {

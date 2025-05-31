@@ -35,6 +35,7 @@
         <activity android:name=".VerificarCodigoActivity" />
         <activity android:name=".RecuperarPasswordActivity" />
         <activity android:name=".activities.CapturarSenasActivity" />
+        <activity android:name=".activities.SimpleHandDetectionActivity" />
         <activity
             android:name=".activities.VerificarCamaraActivity"
             android:exported="false" />

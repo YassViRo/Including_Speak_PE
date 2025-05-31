@@ -4,4 +4,5 @@
         <item>Masculino</item>
         <item>Femenino</item>
     </string-array>
+    <string name="hand_landmarks_overlay">Overlay de puntos de referencia de las manos</string>
 </resources>
