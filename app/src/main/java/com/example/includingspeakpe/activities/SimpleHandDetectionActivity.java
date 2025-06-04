@@ -31,13 +31,13 @@ import androidx.core.content.ContextCompat;
 
 import com.example.includingspeakpe.R;
 import com.google.common.util.concurrent.ListenableFuture;
-import com.google.mediapipe.framework.image.BitmapImageBuilder;
-import com.google.mediapipe.framework.image.MPImage;
 import com.google.mediapipe.tasks.core.BaseOptions;
+import com.google.mediapipe.tasks.vision.core.RunningMode;
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker;
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult;
+import com.google.mediapipe.framework.image.BitmapImageBuilder;
+import com.google.mediapipe.framework.image.MPImage;
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark;
-import com.google.mediapipe.tasks.vision.core.RunningMode;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
@@ -47,29 +47,41 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class SimpleHandDetectionActivity extends AppCompatActivity {
-    private static final String TAG = "SimpleHandDetectionActivity";
+    private static final String TAG = "HandDetectionActivity";
     private static final int CAMERA_PERMISSION_CODE = 1001;
+    private static final int TARGET_WIDTH = 640;
+    private static final int TARGET_HEIGHT = 480;
 
     private HandLandmarker handLandmarker;
     private ExecutorService cameraExecutor;
     private ImageView overlayImageView;
     private PreviewView previewView;
-    private boolean isFrontCamera = true;
     private Bitmap latestBitmap;
+    private boolean isProcessing = false;
 
-    private float minHandDetectionConfidence = 0.5f;
-    private float minHandTrackingConfidence = 0.5f;
-    private float minHandPresenceConfidence = 0.5f;
-    private int maxNumHands = 2;
-    private Camera camera;
+    private final Paint landmarkPaint;
+    private final Paint connectionPaint;
 
     private static final int[][] HAND_CONNECTIONS = {
-            {0,1}, {1,2}, {2,3}, {3,4},        // Pulgar
-            {0,5}, {5,6}, {6,7}, {7,8},        // Índice
-            {0,9}, {9,10}, {10,11}, {11,12},   // Medio
-            {0,13}, {13,14}, {14,15}, {15,16}, // Anular
-            {0,17}, {17,18}, {18,19}, {19,20}  // Meñique
+            {0, 1}, {1, 2}, {2, 3}, {3, 4},
+            {0, 5}, {5, 6}, {6, 7}, {7, 8},
+            {5, 9}, {9, 10}, {10, 11}, {11, 12},
+            {9, 13}, {13, 14}, {14, 15}, {15, 16},
+            {13, 17}, {17, 18}, {18, 19}, {19, 20},
+            {0, 17},
     };
+
+    public SimpleHandDetectionActivity() {
+        landmarkPaint = new Paint();
+        landmarkPaint.setColor(Color.RED);
+        landmarkPaint.setStyle(Paint.Style.FILL);
+        landmarkPaint.setStrokeWidth(8f);
+
+        connectionPaint = new Paint();
+        connectionPaint.setColor(Color.GREEN);
+        connectionPaint.setStyle(Paint.Style.STROKE);
+        connectionPaint.setStrokeWidth(4f);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -79,64 +91,92 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
         overlayImageView = findViewById(R.id.overlay_image_view);
         previewView = findViewById(R.id.preview_view);
 
-        if (overlayImageView == null || previewView == null) {
-            Log.e(TAG, "Vista no encontrada en el layout!");
-            Toast.makeText(this, "Error en la configuración de la interfaz", Toast.LENGTH_LONG).show();
-            finish();
-            return;
-        }
-
         cameraExecutor = Executors.newSingleThreadExecutor();
 
-        // Verificar si ya se tiene el permiso para la cámara
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            // Si no se tiene, solicitarlo
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION_CODE);
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.CAMERA},
+                    CAMERA_PERMISSION_CODE);
         } else {
-            // Si ya se tiene, inicializar el HandLandmarker y la cámara
-            setupHandLandmarker();
-            startCamera();
+            initializeHandLandmarker();
         }
     }
 
-    private void setupHandLandmarker() {
+    private void initializeHandLandmarker() {
         try {
-            BaseOptions baseOptions = BaseOptions.builder()
-                    .setModelAssetPath("hand_landmarker.task")
+            BaseOptions.Builder baseOptionsBuilder = BaseOptions.builder()
+                    .setModelAssetPath("hand_landmarker.task");
+
+            HandLandmarker.HandLandmarkerOptions options = HandLandmarker.HandLandmarkerOptions.builder()
+                    .setBaseOptions(baseOptionsBuilder.build())
+                    .setRunningMode(RunningMode.LIVE_STREAM)
+                    .setNumHands(2)
+                    .setResultListener(this::onHandLandmarkerResult)
+                    .setErrorListener(this::onHandLandmarkerError)
                     .build();
 
-            HandLandmarker.HandLandmarkerOptions options =
-                    HandLandmarker.HandLandmarkerOptions.builder()
-                            .setBaseOptions(baseOptions)
-                            .setNumHands(maxNumHands)
-                            .setMinHandDetectionConfidence(minHandDetectionConfidence)
-                            .setMinTrackingConfidence(minHandTrackingConfidence)
-                            .setMinHandPresenceConfidence(minHandPresenceConfidence)
-                            .setRunningMode(RunningMode.VIDEO)
-                            .build();
-
             handLandmarker = HandLandmarker.createFromOptions(this, options);
-            Log.i(TAG, "HandLandmarker initialized successfully");
-
+            startCamera();
         } catch (Exception e) {
-            Log.e(TAG, "Error initializing HandLandmarker", e);
-            Toast.makeText(this, "Error initializing HandLandmarker: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            Log.e(TAG, "Error initializing HandLandmarker: ", e);
+            Toast.makeText(this, "Error initializing hand detection", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void onHandLandmarkerResult(HandLandmarkerResult result, MPImage image) {
+        if (latestBitmap == null) return;
+
+        Bitmap outputBitmap = latestBitmap.copy(Bitmap.Config.ARGB_8888, true);
+        Canvas canvas = new Canvas(outputBitmap);
+
+        for (List<NormalizedLandmark> landmarks : result.landmarks()) {
+            for (int[] connection : HAND_CONNECTIONS) {
+                NormalizedLandmark start = landmarks.get(connection[0]);
+                NormalizedLandmark end = landmarks.get(connection[1]);
+
+                canvas.drawLine(
+                        start.x() * outputBitmap.getWidth(),
+                        start.y() * outputBitmap.getHeight(),
+                        end.x() * outputBitmap.getWidth(),
+                        end.y() * outputBitmap.getHeight(),
+                        connectionPaint
+                );
+            }
+
+            for (NormalizedLandmark landmark : landmarks) {
+                canvas.drawCircle(
+                        landmark.x() * outputBitmap.getWidth(),
+                        landmark.y() * outputBitmap.getHeight(),
+                        8f,
+                        landmarkPaint
+                );
+            }
+        }
+
+        runOnUiThread(() -> overlayImageView.setImageBitmap(outputBitmap));
+    }
+
+    private void onHandLandmarkerError(RuntimeException error) {
+        Log.e(TAG, "Hand detection error: " + error.getMessage());
     }
 
     private void startCamera() {
-        ListenableFuture<ProcessCameraProvider> cameraProviderFuture = ProcessCameraProvider.getInstance(this);
+        ListenableFuture<ProcessCameraProvider> cameraProviderFuture =
+                ProcessCameraProvider.getInstance(this);
+
         cameraProviderFuture.addListener(() -> {
             try {
                 ProcessCameraProvider cameraProvider = cameraProviderFuture.get();
 
                 Preview preview = new Preview.Builder()
-                        .setTargetResolution(new Size(1280, 720))
+                        .setTargetResolution(new Size(TARGET_WIDTH, TARGET_HEIGHT))
                         .build();
+
                 preview.setSurfaceProvider(previewView.getSurfaceProvider());
 
                 ImageAnalysis imageAnalysis = new ImageAnalysis.Builder()
-                        .setTargetResolution(new Size(1280, 720))
+                        .setTargetResolution(new Size(TARGET_WIDTH, TARGET_HEIGHT))
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .build();
 
@@ -145,130 +185,96 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
                 CameraSelector cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA;
 
                 cameraProvider.unbindAll();
-                camera = cameraProvider.bindToLifecycle(this, cameraSelector, preview, imageAnalysis);
-
-                Log.i(TAG, "Camera started successfully");
+                cameraProvider.bindToLifecycle(this, cameraSelector, preview, imageAnalysis);
 
             } catch (ExecutionException | InterruptedException e) {
-                Log.e(TAG, "Error starting camera", e);
-                Toast.makeText(this, "Error starting camera: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                Log.e(TAG, "Error starting camera: ", e);
             }
         }, ContextCompat.getMainExecutor(this));
     }
 
+    private Bitmap imageProxyToBitmap(ImageProxy imageProxy) {
+        ImageProxy.PlaneProxy[] planes = imageProxy.getPlanes();
+        ByteBuffer yBuffer = planes[0].getBuffer();
+        ByteBuffer uBuffer = planes[1].getBuffer();
+        ByteBuffer vBuffer = planes[2].getBuffer();
+
+        int ySize = yBuffer.remaining();
+        int uSize = uBuffer.remaining();
+        int vSize = vBuffer.remaining();
+
+        byte[] nv21 = new byte[ySize + uSize + vSize];
+        yBuffer.get(nv21, 0, ySize);
+
+        byte[] uBytes = new byte[uSize];
+        byte[] vBytes = new byte[vSize];
+        uBuffer.get(uBytes);
+        vBuffer.get(vBytes);
+
+        for (int i = 0; i < uSize; i++) {
+            nv21[ySize + (i * 2)] = vBytes[i];
+            nv21[ySize + (i * 2) + 1] = uBytes[i];
+        }
+
+        YuvImage yuvImage = new YuvImage(nv21, ImageFormat.NV21,
+                imageProxy.getWidth(), imageProxy.getHeight(), null);
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        yuvImage.compressToJpeg(
+                new Rect(0, 0, imageProxy.getWidth(), imageProxy.getHeight()),
+                90,
+                out
+        );
+
+        byte[] jpegBytes = out.toByteArray();
+        Bitmap bitmap = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.length);
+
+        Matrix matrix = new Matrix();
+        matrix.postRotate(imageProxy.getImageInfo().getRotationDegrees());
+        matrix.postScale(-1f, 1f); // Mirror horizontally for front camera
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+    }
+
     private void analyzeImage(@NonNull ImageProxy imageProxy) {
-        if (handLandmarker == null) {
+        if (isProcessing) {
             imageProxy.close();
             return;
         }
 
+        isProcessing = true;
+
         try {
-            Bitmap bitmap = toBitmap(imageProxy);
+            Bitmap bitmap = imageProxyToBitmap(imageProxy);
             if (bitmap == null) {
                 Log.e(TAG, "Failed to convert ImageProxy to Bitmap");
-                imageProxy.close();
                 return;
             }
 
-            int rotationDegrees = imageProxy.getImageInfo().getRotationDegrees();
-            bitmap = rotateAndFlipBitmap(bitmap, rotationDegrees, isFrontCamera);
             latestBitmap = bitmap;
-
             MPImage mpImage = new BitmapImageBuilder(bitmap).build();
-            long timestamp = System.currentTimeMillis();
 
-            HandLandmarkerResult result = handLandmarker.detectForVideo(mpImage, timestamp);
-
-            if (result != null && !result.landmarks().isEmpty()) {
-                Log.d(TAG, "Hands detected: " + result.landmarks().size());
-                Bitmap overlayBitmap = drawLandmarksOnBitmap(bitmap, result.landmarks());
-                runOnUiThread(() -> overlayImageView.setImageBitmap(overlayBitmap));
-            } else {
-                Bitmap finalBitmap = bitmap;
-                runOnUiThread(() -> overlayImageView.setImageBitmap(finalBitmap));
-            }
+            handLandmarker.detectAsync(mpImage, imageProxy.getImageInfo().getTimestamp());
 
         } catch (Exception e) {
-            Log.e(TAG, "Error during image analysis", e);
+            Log.e(TAG, "Error analyzing image: ", e);
         } finally {
             imageProxy.close();
+            isProcessing = false;
         }
     }
 
-    private Bitmap rotateAndFlipBitmap(Bitmap bitmap, int rotationDegrees, boolean isFrontCamera) {
-        Matrix matrix = new Matrix();
-        matrix.postRotate(rotationDegrees);
-        if (isFrontCamera) {
-            matrix.postScale(-1f, 1f, bitmap.getWidth() / 2f, bitmap.getHeight() / 2f);
-        }
-        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
-    }
-
-    private Bitmap toBitmap(ImageProxy imageProxy) {
-        try {
-            ByteBuffer buffer = imageProxy.getPlanes()[0].getBuffer();
-            byte[] bytes = new byte[buffer.remaining()];
-            buffer.get(bytes);
-
-            if (imageProxy.getFormat() == ImageFormat.YUV_420_888) {
-                YuvImage yuvImage = new YuvImage(bytes,
-                        ImageFormat.NV21, imageProxy.getWidth(), imageProxy.getHeight(), null);
-
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                yuvImage.compressToJpeg(new Rect(0, 0, imageProxy.getWidth(), imageProxy.getHeight()), 100, out);
-
-                byte[] jpegBytes = out.toByteArray();
-                return BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.length);
-            }
-            else if (imageProxy.getFormat() == ImageFormat.JPEG) {
-                return BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-            }
-
-            Log.e(TAG, "Unsupported image format: " + imageProxy.getFormat());
-            return null;
-        } catch (Exception e) {
-            Log.e(TAG, "Error converting ImageProxy to Bitmap: " + e.getMessage());
-            e.printStackTrace();
-            return null;
-        }
-    }
-
-    private Bitmap drawLandmarksOnBitmap(Bitmap bitmap, List<List<NormalizedLandmark>> allHandsLandmarks) {
-        Bitmap mutableBitmap = bitmap.copy(Bitmap.Config.ARGB_8888, true);
-        Canvas canvas = new Canvas(mutableBitmap);
-
-        Paint paintCircle = new Paint();
-        paintCircle.setColor(Color.RED);
-        paintCircle.setStyle(Paint.Style.FILL);
-        paintCircle.setStrokeWidth(8f);
-
-        Paint paintLine = new Paint();
-        paintLine.setColor(Color.GREEN);
-        paintLine.setStyle(Paint.Style.STROKE);
-        paintLine.setStrokeWidth(4f);
-
-        for (List<NormalizedLandmark> handLandmarks : allHandsLandmarks) {
-            for (NormalizedLandmark landmark : handLandmarks) {
-                float x = landmark.x() * bitmap.getWidth();
-                float y = landmark.y() * bitmap.getHeight();
-                canvas.drawCircle(x, y, 8f, paintCircle);
-            }
-
-            for (int[] connection : HAND_CONNECTIONS) {
-                int startIdx = connection[0];
-                int endIdx = connection[1];
-
-                if (startIdx < handLandmarks.size() && endIdx < handLandmarks.size()) {
-                    float startX = handLandmarks.get(startIdx).x() * bitmap.getWidth();
-                    float startY = handLandmarks.get(startIdx).y() * bitmap.getHeight();
-                    float endX = handLandmarks.get(endIdx).x() * bitmap.getWidth();
-                    float endY = handLandmarks.get(endIdx).y() * bitmap.getHeight();
-                    canvas.drawLine(startX, startY, endX, endY, paintLine);
-                }
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
+                                           @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == CAMERA_PERMISSION_CODE) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                initializeHandLandmarker();
+            } else {
+                Toast.makeText(this, "Camera permission is required", Toast.LENGTH_SHORT).show();
+                finish();
             }
         }
-
-        return mutableBitmap;
     }
 
     @Override
@@ -276,26 +282,7 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
         super.onDestroy();
         if (handLandmarker != null) {
             handLandmarker.close();
-            handLandmarker = null;
         }
         cameraExecutor.shutdown();
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode,
-                                           @NonNull String[] permissions,
-                                           @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == CAMERA_PERMISSION_CODE) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                // Si el permiso es concedido, inicializamos la cámara
-                setupHandLandmarker();
-                startCamera();
-            } else {
-                // Si el permiso es denegado, mostramos un mensaje y cerramos la actividad
-                Toast.makeText(this, "Camera permission denied", Toast.LENGTH_LONG).show();
-                finish();
-            }
-        }
     }
 }
