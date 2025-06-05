@@ -33,6 +33,8 @@ import com.example.includingspeakpe.R;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.mediapipe.tasks.core.BaseOptions;
 import com.google.mediapipe.tasks.vision.core.RunningMode;
+import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker;
+import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult;
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker;
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult;
 import com.google.mediapipe.framework.image.BitmapImageBuilder;
@@ -61,6 +63,11 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
 
     private final Paint landmarkPaint;
     private final Paint connectionPaint;
+
+    private FaceLandmarker faceLandmarker;
+
+    private Bitmap bufferedBitmap;
+    private final Object bitmapLock = new Object();
 
     private static final int[][] HAND_CONNECTIONS = {
             {0, 1}, {1, 2}, {2, 3}, {3, 4},
@@ -100,6 +107,7 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
                     CAMERA_PERMISSION_CODE);
         } else {
             initializeHandLandmarker();
+            initializeFaceLandmarker();
         }
     }
 
@@ -124,37 +132,103 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
         }
     }
 
+    private void onFaceLandmarkerResult(FaceLandmarkerResult result, MPImage image) {
+        if (latestBitmap == null) return;
+
+        synchronized (bitmapLock) {
+            if (bufferedBitmap == null) {
+                bufferedBitmap = latestBitmap.copy(Bitmap.Config.ARGB_8888, true);
+            } else {
+                Canvas clearCanvas = new Canvas(bufferedBitmap);
+                clearCanvas.drawBitmap(latestBitmap, 0, 0, null);
+            }
+
+            Canvas canvas = new Canvas(bufferedBitmap);
+            Paint eyePaint = new Paint();
+            eyePaint.setColor(Color.BLUE);
+            eyePaint.setStyle(Paint.Style.FILL);
+            eyePaint.setStrokeWidth(8f);
+
+            if (!result.faceLandmarks().isEmpty()) {
+                List<NormalizedLandmark> landmarks = result.faceLandmarks().get(0);
+
+                NormalizedLandmark leftEye = landmarks.get(468);
+                NormalizedLandmark rightEye = landmarks.get(473);
+
+                canvas.drawCircle(leftEye.x() * bufferedBitmap.getWidth(),
+                        leftEye.y() * bufferedBitmap.getHeight(),
+                        10f, eyePaint);
+
+                canvas.drawCircle(rightEye.x() * bufferedBitmap.getWidth(),
+                        rightEye.y() * bufferedBitmap.getHeight(),
+                        10f, eyePaint);
+            }
+
+            runOnUiThread(() -> overlayImageView.setImageBitmap(bufferedBitmap));
+        }
+    }
+
+
+
+    private void initializeFaceLandmarker() {
+        try {
+            BaseOptions.Builder baseOptionsBuilder = BaseOptions.builder()
+                    .setModelAssetPath("face_landmarker.task");
+
+            FaceLandmarker.FaceLandmarkerOptions options = FaceLandmarker.FaceLandmarkerOptions.builder()
+                    .setBaseOptions(baseOptionsBuilder.build())
+                    .setRunningMode(RunningMode.LIVE_STREAM)
+                    .setNumFaces(1)
+                    .setResultListener(this::onFaceLandmarkerResult)
+                    .setErrorListener(error -> Log.e(TAG, "FaceLandmarker error: " + error.getMessage()))
+                    .build();
+
+            faceLandmarker = FaceLandmarker.createFromOptions(this, options);
+        } catch (Exception e) {
+            Log.e(TAG, "Error initializing FaceLandmarker: ", e);
+            Toast.makeText(this, "Error initializing face detection", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void onHandLandmarkerResult(HandLandmarkerResult result, MPImage image) {
         if (latestBitmap == null) return;
 
-        Bitmap outputBitmap = latestBitmap.copy(Bitmap.Config.ARGB_8888, true);
-        Canvas canvas = new Canvas(outputBitmap);
-
-        for (List<NormalizedLandmark> landmarks : result.landmarks()) {
-            for (int[] connection : HAND_CONNECTIONS) {
-                NormalizedLandmark start = landmarks.get(connection[0]);
-                NormalizedLandmark end = landmarks.get(connection[1]);
-
-                canvas.drawLine(
-                        start.x() * outputBitmap.getWidth(),
-                        start.y() * outputBitmap.getHeight(),
-                        end.x() * outputBitmap.getWidth(),
-                        end.y() * outputBitmap.getHeight(),
-                        connectionPaint
-                );
+        synchronized (bitmapLock) {
+            if (bufferedBitmap == null) {
+                bufferedBitmap = latestBitmap.copy(Bitmap.Config.ARGB_8888, true);
+            } else {
+                Canvas clearCanvas = new Canvas(bufferedBitmap);
+                clearCanvas.drawBitmap(latestBitmap, 0, 0, null);
             }
 
-            for (NormalizedLandmark landmark : landmarks) {
-                canvas.drawCircle(
-                        landmark.x() * outputBitmap.getWidth(),
-                        landmark.y() * outputBitmap.getHeight(),
-                        8f,
-                        landmarkPaint
-                );
+            Canvas canvas = new Canvas(bufferedBitmap);
+
+            for (List<NormalizedLandmark> landmarks : result.landmarks()) {
+                for (int[] connection : HAND_CONNECTIONS) {
+                    NormalizedLandmark start = landmarks.get(connection[0]);
+                    NormalizedLandmark end = landmarks.get(connection[1]);
+
+                    canvas.drawLine(
+                            start.x() * bufferedBitmap.getWidth(),
+                            start.y() * bufferedBitmap.getHeight(),
+                            end.x() * bufferedBitmap.getWidth(),
+                            end.y() * bufferedBitmap.getHeight(),
+                            connectionPaint
+                    );
+                }
+
+                for (NormalizedLandmark landmark : landmarks) {
+                    canvas.drawCircle(
+                            landmark.x() * bufferedBitmap.getWidth(),
+                            landmark.y() * bufferedBitmap.getHeight(),
+                            8f,
+                            landmarkPaint
+                    );
+                }
             }
+
+            runOnUiThread(() -> overlayImageView.setImageBitmap(bufferedBitmap));
         }
-
-        runOnUiThread(() -> overlayImageView.setImageBitmap(outputBitmap));
     }
 
     private void onHandLandmarkerError(RuntimeException error) {
@@ -205,7 +279,6 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
 
         byte[] nv21 = new byte[ySize + uSize + vSize];
         yBuffer.get(nv21, 0, ySize);
-
         byte[] uBytes = new byte[uSize];
         byte[] vBytes = new byte[vSize];
         uBuffer.get(uBytes);
@@ -222,7 +295,7 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         yuvImage.compressToJpeg(
                 new Rect(0, 0, imageProxy.getWidth(), imageProxy.getHeight()),
-                90,
+                100,  // Calidad máxima
                 out
         );
 
@@ -231,9 +304,11 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
 
         Matrix matrix = new Matrix();
         matrix.postRotate(imageProxy.getImageInfo().getRotationDegrees());
-        matrix.postScale(-1f, 1f); // Mirror horizontally for front camera
+        matrix.postScale(-1f, 1f);  // espejo horizontal (cámara frontal)
+
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
     }
+
 
     private void analyzeImage(@NonNull ImageProxy imageProxy) {
         if (isProcessing) {
@@ -254,6 +329,7 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
             MPImage mpImage = new BitmapImageBuilder(bitmap).build();
 
             handLandmarker.detectAsync(mpImage, imageProxy.getImageInfo().getTimestamp());
+            faceLandmarker.detectAsync(mpImage, imageProxy.getImageInfo().getTimestamp());
 
         } catch (Exception e) {
             Log.e(TAG, "Error analyzing image: ", e);
@@ -283,6 +359,10 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
         if (handLandmarker != null) {
             handLandmarker.close();
         }
+        if (faceLandmarker != null) {
+            faceLandmarker.close();
+        }
         cameraExecutor.shutdown();
     }
+
 }

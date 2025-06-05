@@ -86,6 +86,10 @@ dependencies {
     implementation("com.google.mediapipe:tasks-core:0.10.14")
     implementation("com.google.mediapipe:tasks-vision:0.10.14")
 
+    //Ojos
+    //implementation("com.google.mediapipe:solution-core:0.10.14")
+    //implementation("com.google.mediapipe:solution-vision:0.10.14")
+
     // TensorFlow Lite para inferencia de modelos
     implementation("org.tensorflow:tensorflow-lite:2.13.0")
     implementation("org.tensorflow:tensorflow-lite-select-tf-ops:2.12.0")
