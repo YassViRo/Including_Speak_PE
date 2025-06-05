@@ -94,11 +94,10 @@ public class MenuPrincipalActivity extends AppCompatActivity {
     private void setupListeners() {
         icUsuario.setOnClickListener(v -> showUserMenu(v));
         btnCapturarVoz.setOnClickListener(v -> {
-            Intent intent = new Intent(MenuPrincipalActivity.this, SimpleHandDetectionActivity.class);
-            startActivity(intent);
+            //
         });
         btnCapturarSenas.setOnClickListener(v -> {
-            Intent intent = new Intent(MenuPrincipalActivity.this, CapturarSenasActivity.class);
+            Intent intent = new Intent(MenuPrincipalActivity.this, SimpleHandDetectionActivity.class);
             startActivity(intent);
         });
     }
@@ -186,7 +185,4 @@ public class MenuPrincipalActivity extends AppCompatActivity {
             Log.e(TAG, "Error en checkExistingSession: " + e.getMessage());
         }
     }
-
-
-
 }

@@ -69,6 +69,8 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
     private Bitmap bufferedBitmap;
     private final Object bitmapLock = new Object();
 
+    private volatile HandLandmarkerResult latestHandResult;
+    private volatile FaceLandmarkerResult latestFaceResult;
     private static final int[][] HAND_CONNECTIONS = {
             {0, 1}, {1, 2}, {2, 3}, {3, 4},
             {0, 5}, {5, 6}, {6, 7}, {7, 8},
@@ -132,43 +134,6 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
         }
     }
 
-    private void onFaceLandmarkerResult(FaceLandmarkerResult result, MPImage image) {
-        if (latestBitmap == null) return;
-
-        synchronized (bitmapLock) {
-            if (bufferedBitmap == null) {
-                bufferedBitmap = latestBitmap.copy(Bitmap.Config.ARGB_8888, true);
-            } else {
-                Canvas clearCanvas = new Canvas(bufferedBitmap);
-                clearCanvas.drawBitmap(latestBitmap, 0, 0, null);
-            }
-
-            Canvas canvas = new Canvas(bufferedBitmap);
-            Paint eyePaint = new Paint();
-            eyePaint.setColor(Color.BLUE);
-            eyePaint.setStyle(Paint.Style.FILL);
-            eyePaint.setStrokeWidth(8f);
-
-            if (!result.faceLandmarks().isEmpty()) {
-                List<NormalizedLandmark> landmarks = result.faceLandmarks().get(0);
-
-                NormalizedLandmark leftEye = landmarks.get(468);
-                NormalizedLandmark rightEye = landmarks.get(473);
-
-                canvas.drawCircle(leftEye.x() * bufferedBitmap.getWidth(),
-                        leftEye.y() * bufferedBitmap.getHeight(),
-                        10f, eyePaint);
-
-                canvas.drawCircle(rightEye.x() * bufferedBitmap.getWidth(),
-                        rightEye.y() * bufferedBitmap.getHeight(),
-                        10f, eyePaint);
-            }
-
-            runOnUiThread(() -> overlayImageView.setImageBitmap(bufferedBitmap));
-        }
-    }
-
-
 
     private void initializeFaceLandmarker() {
         try {
@@ -190,7 +155,7 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
         }
     }
 
-    private void onHandLandmarkerResult(HandLandmarkerResult result, MPImage image) {
+    private void updateOverlayBitmap() {
         if (latestBitmap == null) return;
 
         synchronized (bitmapLock) {
@@ -203,33 +168,66 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
 
             Canvas canvas = new Canvas(bufferedBitmap);
 
-            for (List<NormalizedLandmark> landmarks : result.landmarks()) {
-                for (int[] connection : HAND_CONNECTIONS) {
-                    NormalizedLandmark start = landmarks.get(connection[0]);
-                    NormalizedLandmark end = landmarks.get(connection[1]);
+            // Dibujar landmarks de la mano si existen
+            if (latestHandResult != null && !latestHandResult.landmarks().isEmpty()) {
+                for (List<NormalizedLandmark> landmarks : latestHandResult.landmarks()) {
+                    for (int[] connection : HAND_CONNECTIONS) {
+                        NormalizedLandmark start = landmarks.get(connection[0]);
+                        NormalizedLandmark end = landmarks.get(connection[1]);
 
-                    canvas.drawLine(
-                            start.x() * bufferedBitmap.getWidth(),
-                            start.y() * bufferedBitmap.getHeight(),
-                            end.x() * bufferedBitmap.getWidth(),
-                            end.y() * bufferedBitmap.getHeight(),
-                            connectionPaint
-                    );
-                }
+                        canvas.drawLine(
+                                start.x() * bufferedBitmap.getWidth(),
+                                start.y() * bufferedBitmap.getHeight(),
+                                end.x() * bufferedBitmap.getWidth(),
+                                end.y() * bufferedBitmap.getHeight(),
+                                connectionPaint
+                        );
+                    }
 
-                for (NormalizedLandmark landmark : landmarks) {
-                    canvas.drawCircle(
-                            landmark.x() * bufferedBitmap.getWidth(),
-                            landmark.y() * bufferedBitmap.getHeight(),
-                            8f,
-                            landmarkPaint
-                    );
+                    for (NormalizedLandmark landmark : landmarks) {
+                        canvas.drawCircle(
+                                landmark.x() * bufferedBitmap.getWidth(),
+                                landmark.y() * bufferedBitmap.getHeight(),
+                                8f,
+                                landmarkPaint
+                        );
+                    }
                 }
+            }
+
+            // Dibujar landmarks del rostro (ojos)
+            if (latestFaceResult != null && !latestFaceResult.faceLandmarks().isEmpty()) {
+                Paint eyePaint = new Paint();
+                eyePaint.setColor(Color.BLUE);
+                eyePaint.setStyle(Paint.Style.FILL);
+                eyePaint.setStrokeWidth(8f);
+
+                List<NormalizedLandmark> landmarks = latestFaceResult.faceLandmarks().get(0);
+                NormalizedLandmark leftEye = landmarks.get(468);
+                NormalizedLandmark rightEye = landmarks.get(473);
+
+                canvas.drawCircle(leftEye.x() * bufferedBitmap.getWidth(),
+                        leftEye.y() * bufferedBitmap.getHeight(),
+                        10f, eyePaint);
+                canvas.drawCircle(rightEye.x() * bufferedBitmap.getWidth(),
+                        rightEye.y() * bufferedBitmap.getHeight(),
+                        10f, eyePaint);
             }
 
             runOnUiThread(() -> overlayImageView.setImageBitmap(bufferedBitmap));
         }
     }
+
+    private void onFaceLandmarkerResult(FaceLandmarkerResult result, MPImage image) {
+        latestFaceResult = result;
+        updateOverlayBitmap();
+    }
+
+    private void onHandLandmarkerResult(HandLandmarkerResult result, MPImage image) {
+        latestHandResult = result;
+        updateOverlayBitmap();
+    }
+
 
     private void onHandLandmarkerError(RuntimeException error) {
         Log.e(TAG, "Hand detection error: " + error.getMessage());
