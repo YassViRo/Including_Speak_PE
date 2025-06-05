@@ -2,6 +2,7 @@ package com.example.includingspeakpe.activities;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
+import android.content.res.AssetFileDescriptor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -19,7 +20,6 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.camera.core.Camera;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.ImageProxy;
@@ -41,12 +41,27 @@ import com.google.mediapipe.framework.image.BitmapImageBuilder;
 import com.google.mediapipe.framework.image.MPImage;
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark;
 
+import org.tensorflow.lite.Interpreter;
+
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.nio.ByteBuffer;
+import java.nio.MappedByteBuffer;
+import java.nio.channels.FileChannel;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+
+import java.util.Locale;
+import android.speech.tts.TextToSpeech;
 
 public class SimpleHandDetectionActivity extends AppCompatActivity {
     private static final String TAG = "HandDetectionActivity";
@@ -71,6 +86,28 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
 
     private volatile HandLandmarkerResult latestHandResult;
     private volatile FaceLandmarkerResult latestFaceResult;
+
+    private Interpreter tfliteInterpreter;
+    private List<String> labels;
+
+    private final int MAX_FRAMES = 40; // Ajusta esto al mismo MAX_FRAMES de Python
+
+    private static final int NUM_HANDS = 2;
+    private static final int NUM_LANDMARKS = 21;
+    private static final int LANDMARK_DIMS = 3;
+    private static final int EYE_FEATURES = 4; // (x, y) de cada ojo
+    private static final int FEATURE_LENGTH = 130;
+
+    private TextToSpeech tts;
+    private String previousGesture = "";
+
+
+
+    private Deque<float[]> framesBuffer = new ArrayDeque<>();
+
+    private String lastGesture = "";
+    private long lastGestureTime = 0;
+    private static final long GESTURE_DISPLAY_DURATION_MS = 2000;
     private static final int[][] HAND_CONNECTIONS = {
             {0, 1}, {1, 2}, {2, 3}, {3, 4},
             {0, 5}, {5, 6}, {6, 7}, {7, 8},
@@ -100,6 +137,14 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
         overlayImageView = findViewById(R.id.overlay_image_view);
         previewView = findViewById(R.id.preview_view);
 
+        // Inicializa TTS
+        tts = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) {
+                tts.setLanguage(new Locale("es", "ES")); // Español España (ajusta si quieres)
+                tts.setSpeechRate(0.95f); // Velocidad normal
+            }
+        });
+
         cameraExecutor = Executors.newSingleThreadExecutor();
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
@@ -110,6 +155,7 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
         } else {
             initializeHandLandmarker();
             initializeFaceLandmarker();
+            initializeTFLite();
         }
     }
 
@@ -155,6 +201,67 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
         }
     }
 
+    private void initializeTFLite() {
+        try {
+            Log.d(TAG, "Cargando modelo TFLite...");
+
+            Interpreter.Options options = new Interpreter.Options();
+            options.setUseNNAPI(false); // Desactiva NNAPI si tienes problemas adicionales
+
+            tfliteInterpreter = new Interpreter(loadModelFile("modelo_gestos_with_eyes.tflite"), options);
+            Log.d(TAG, "Modelo TFLite cargado correctamente");
+
+            labels = loadLabels("labels_with_eyes.txt");
+        } catch (IOException e) {
+            Log.e(TAG, "Error initializing TensorFlow Lite.", e);
+        } catch (Exception e) {
+            Log.e(TAG, "Unexpected error initializing TFLite", e);
+        }
+    }
+
+    private float[][][] createInputSequence() {
+        float[][][] inputSequence = new float[1][MAX_FRAMES][FEATURE_LENGTH];
+        List<float[]> bufferList = new ArrayList<>(framesBuffer);
+
+        for (int i = 0; i < MAX_FRAMES; i++) {
+            float[] frameData;
+            if (i < bufferList.size()) {
+                frameData = bufferList.get(i);
+                if (frameData.length < FEATURE_LENGTH) {
+                    float[] tmp = new float[FEATURE_LENGTH];
+                    System.arraycopy(frameData, 0, tmp, 0, frameData.length);
+                    frameData = tmp;
+                }
+            } else {
+                frameData = new float[FEATURE_LENGTH];
+            }
+            inputSequence[0][i] = frameData;
+        }
+        return inputSequence;
+    }
+
+
+    private MappedByteBuffer loadModelFile(String modelName) throws IOException {
+        AssetFileDescriptor fileDescriptor = getAssets().openFd(modelName);
+        FileInputStream inputStream = new FileInputStream(fileDescriptor.getFileDescriptor());
+        FileChannel fileChannel = inputStream.getChannel();
+        long startOffset = fileDescriptor.getStartOffset();
+        long declaredLength = fileDescriptor.getDeclaredLength();
+        return fileChannel.map(FileChannel.MapMode.READ_ONLY, startOffset, declaredLength);
+    }
+
+    private List<String> loadLabels(String fileName) throws IOException {
+        InputStream is = getAssets().open(fileName);
+        BufferedReader reader = new BufferedReader(new InputStreamReader(is));
+        List<String> labelsList = new ArrayList<>();
+        String line;
+        while ((line = reader.readLine()) != null) {
+            labelsList.add(line);
+        }
+        reader.close();
+        return labelsList;
+    }
+
     private void updateOverlayBitmap() {
         if (latestBitmap == null) return;
 
@@ -168,13 +275,14 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
 
             Canvas canvas = new Canvas(bufferedBitmap);
 
-            // Dibujar landmarks de la mano si existen
+            // ... (dibujar landmarks de mano y cara como ya tienes)
+
             if (latestHandResult != null && !latestHandResult.landmarks().isEmpty()) {
                 for (List<NormalizedLandmark> landmarks : latestHandResult.landmarks()) {
+                    // Dibuja conexiones
                     for (int[] connection : HAND_CONNECTIONS) {
                         NormalizedLandmark start = landmarks.get(connection[0]);
                         NormalizedLandmark end = landmarks.get(connection[1]);
-
                         canvas.drawLine(
                                 start.x() * bufferedBitmap.getWidth(),
                                 start.y() * bufferedBitmap.getHeight(),
@@ -183,40 +291,140 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
                                 connectionPaint
                         );
                     }
-
+                    // Dibuja puntos
                     for (NormalizedLandmark landmark : landmarks) {
                         canvas.drawCircle(
                                 landmark.x() * bufferedBitmap.getWidth(),
                                 landmark.y() * bufferedBitmap.getHeight(),
-                                8f,
-                                landmarkPaint
+                                8f, landmarkPaint
                         );
                     }
                 }
             }
 
-            // Dibujar landmarks del rostro (ojos)
             if (latestFaceResult != null && !latestFaceResult.faceLandmarks().isEmpty()) {
                 Paint eyePaint = new Paint();
                 eyePaint.setColor(Color.BLUE);
                 eyePaint.setStyle(Paint.Style.FILL);
                 eyePaint.setStrokeWidth(8f);
 
-                List<NormalizedLandmark> landmarks = latestFaceResult.faceLandmarks().get(0);
-                NormalizedLandmark leftEye = landmarks.get(468);
-                NormalizedLandmark rightEye = landmarks.get(473);
+                List<NormalizedLandmark> faceLandmarks = latestFaceResult.faceLandmarks().get(0);
+                if (faceLandmarks.size() > 473) {
+                    NormalizedLandmark leftEye = faceLandmarks.get(468);
+                    NormalizedLandmark rightEye = faceLandmarks.get(473);
 
-                canvas.drawCircle(leftEye.x() * bufferedBitmap.getWidth(),
-                        leftEye.y() * bufferedBitmap.getHeight(),
-                        10f, eyePaint);
-                canvas.drawCircle(rightEye.x() * bufferedBitmap.getWidth(),
-                        rightEye.y() * bufferedBitmap.getHeight(),
-                        10f, eyePaint);
+                    canvas.drawCircle(
+                            leftEye.x() * bufferedBitmap.getWidth(),
+                            leftEye.y() * bufferedBitmap.getHeight(),
+                            10f, eyePaint
+                    );
+                    canvas.drawCircle(
+                            rightEye.x() * bufferedBitmap.getWidth(),
+                            rightEye.y() * bufferedBitmap.getHeight(),
+                            10f, eyePaint
+                    );
+                }
+            }
+
+            float[] inputVector = createInputVector(latestHandResult, latestFaceResult);
+
+            if (framesBuffer.size() == MAX_FRAMES) {
+                framesBuffer.pollFirst(); // Eliminar el frame más antiguo
+            }
+            framesBuffer.addLast(inputVector);
+
+            long currentTime = System.currentTimeMillis();
+
+            if (framesBuffer.size() == MAX_FRAMES) {
+                try {
+                    float[][][] inputSequence = createInputSequence();
+                    String detectedGesture = runGestureInference(inputSequence);
+
+                    // Solo hablar si es nuevo gesto y distinto del anterior
+                    if (!detectedGesture.equals(previousGesture)) {
+                        speak(detectedGesture); // Aquí hacemos TTS
+                        previousGesture = detectedGesture;
+                    }
+
+                    lastGesture = detectedGesture;
+                    lastGestureTime = currentTime;
+                } catch (Exception e) {
+                    Log.e(TAG, "Error durante la inferencia de gestos", e);
+                }
+            }
+
+            // Mostrar último gesto mientras no expire el tiempo
+            if (currentTime - lastGestureTime < GESTURE_DISPLAY_DURATION_MS && !lastGesture.isEmpty()) {
+                Paint textPaint = new Paint();
+                textPaint.setColor(Color.YELLOW);
+                textPaint.setTextSize(40f);
+                canvas.drawText(lastGesture, 30, 50, textPaint);
+
+                // Mostrar traducción debajo (puedes ajustar texto aquí)
+                Paint translationPaint = new Paint();
+                translationPaint.setColor(Color.WHITE);
+                translationPaint.setTextSize(32f);
+                String translation = "Traducción: " + lastGesture; // Puedes personalizar el formato
+                canvas.drawText(translation, 30, 90, translationPaint);
             }
 
             runOnUiThread(() -> overlayImageView.setImageBitmap(bufferedBitmap));
         }
     }
+
+    // Metodo para hablar
+    private void speak(String text) {
+        if (tts != null) {
+            tts.stop(); // Opcional: para no superponer audios
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, null);
+        }
+    }
+
+    private float[] createInputVector(HandLandmarkerResult handResult, FaceLandmarkerResult faceResult) {
+        List<Float> inputList = new ArrayList<>();
+
+        // Agrega landmarks de hasta NUM_HANDS
+        for (int handIdx = 0; handIdx < NUM_HANDS; handIdx++) {
+            if (handResult != null && handResult.landmarks().size() > handIdx) {
+                List<NormalizedLandmark> handLandmarks = handResult.landmarks().get(handIdx);
+                for (NormalizedLandmark lm : handLandmarks) {
+                    inputList.add(lm.x());
+                    inputList.add(lm.y());
+                    inputList.add(lm.z());
+                }
+            } else {
+                // Rellenar con ceros si no hay mano detectada
+                for (int i = 0; i < NUM_LANDMARKS * LANDMARK_DIMS; i++) {
+                    inputList.add(0f);
+                }
+            }
+        }
+
+        // Ojos (si hay cara)
+        if (faceResult != null && !faceResult.faceLandmarks().isEmpty()) {
+            List<NormalizedLandmark> faceLandmarks = faceResult.faceLandmarks().get(0);
+            // Landmarks 468 y 473 típicamente corresponden a los ojos (MediaPipe)
+            NormalizedLandmark leftEye = faceLandmarks.get(468);
+            NormalizedLandmark rightEye = faceLandmarks.get(473);
+            inputList.add(leftEye.x());
+            inputList.add(leftEye.y());
+            inputList.add(rightEye.x());
+            inputList.add(rightEye.y());
+        } else {
+            for (int i = 0; i < EYE_FEATURES; i++) {
+                inputList.add(0f);
+            }
+        }
+
+        // Convertir a array de la longitud fija
+        float[] inputArray = new float[FEATURE_LENGTH];
+        for (int i = 0; i < FEATURE_LENGTH; i++) {
+            inputArray[i] = (i < inputList.size()) ? inputList.get(i) : 0f;
+        }
+        return inputArray;
+    }
+
+
 
     private void onFaceLandmarkerResult(FaceLandmarkerResult result, MPImage image) {
         latestFaceResult = result;
@@ -232,6 +440,23 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
     private void onHandLandmarkerError(RuntimeException error) {
         Log.e(TAG, "Hand detection error: " + error.getMessage());
     }
+
+    private String runGestureInference(float[][][] inputSequence) {
+        float[][] output = new float[1][labels.size()];
+        tfliteInterpreter.run(inputSequence, output);
+
+        int maxIndex = 0;
+        float maxConfidence = output[0][0];
+        for (int i = 1; i < labels.size(); i++) {
+            if (output[0][i] > maxConfidence) {
+                maxConfidence = output[0][i];
+                maxIndex = i;
+            }
+        }
+
+        return labels.get(maxIndex);
+    }
+
 
     private void startCamera() {
         ListenableFuture<ProcessCameraProvider> cameraProviderFuture =
@@ -354,6 +579,13 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
+        }
+        if (tfliteInterpreter != null) {
+            tfliteInterpreter.close();
+        }
         if (handLandmarker != null) {
             handLandmarker.close();
         }
@@ -362,5 +594,4 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
         }
         cameraExecutor.shutdown();
     }
-
 }

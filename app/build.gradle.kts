@@ -17,7 +17,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
-            abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86"))
+            abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
         }
 
     }
@@ -92,7 +92,7 @@ dependencies {
 
     // TensorFlow Lite para inferencia de modelos
     implementation("org.tensorflow:tensorflow-lite:2.13.0")
-    implementation("org.tensorflow:tensorflow-lite-select-tf-ops:2.12.0")
+    implementation("org.tensorflow:tensorflow-lite-select-tf-ops:2.13.0")
     implementation("org.tensorflow:tensorflow-lite-support:0.4.4")
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")

@@ -97,7 +97,7 @@ public class MenuPrincipalActivity extends AppCompatActivity {
             //
         });
         btnCapturarSenas.setOnClickListener(v -> {
-            Intent intent = new Intent(MenuPrincipalActivity.this, SimpleHandDetectionActivity.class);
+            Intent intent = new Intent(this, SimpleHandDetectionActivity.class);
             startActivity(intent);
         });
     }
