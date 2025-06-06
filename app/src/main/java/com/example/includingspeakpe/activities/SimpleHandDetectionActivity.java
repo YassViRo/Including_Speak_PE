@@ -101,7 +101,12 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
     private TextToSpeech tts;
     private String previousGesture = "";
 
-
+    private int framesValidos = 0; // Frames con manos detectadas
+    private int framesConsistentes = 0; // Frames con el mismo gesto "estable"
+    private float[] ultimoInputVector = null; // Para comparar cambios
+    private static final int MIN_FRAMES_VALIDOS = 20; // Ajusta según experiencia
+    private static final int MIN_FRAMES_CONSISTENTES = 10; // Ajusta según experiencia
+    private static final float SIMILITUD_UMBRAL = 0.97f; // >=0.97 es muy parecido
 
     private Deque<float[]> framesBuffer = new ArrayDeque<>();
 
@@ -178,6 +183,18 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
             Log.e(TAG, "Error initializing HandLandmarker: ", e);
             Toast.makeText(this, "Error initializing hand detection", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private float calcularSimilitud(float[] a, float[] b) {
+        if (a == null || b == null || a.length != b.length) return 0f;
+        float suma = 0f, sumaA = 0f, sumaB = 0f;
+        for (int i = 0; i < a.length; i++) {
+            suma += a[i] * b[i];
+            sumaA += a[i] * a[i];
+            sumaB += b[i] * b[i];
+        }
+        if (sumaA == 0 || sumaB == 0) return 0f;
+        return suma / (float) (Math.sqrt(sumaA) * Math.sqrt(sumaB)); // Cosine similarity
     }
 
 
@@ -329,6 +346,23 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
 
             float[] inputVector = createInputVector(latestHandResult, latestFaceResult);
 
+            // --- CONTROL DE FRAMES VÁLIDOS Y CONSISTENTES ---
+            boolean hayManos = (latestHandResult != null && !latestHandResult.landmarks().isEmpty());
+            if (hayManos) {
+                framesValidos++;
+                // Si es el primer frame o el gesto es muy similar al anterior, cuenta como consistente
+                if (ultimoInputVector != null && calcularSimilitud(ultimoInputVector, inputVector) > SIMILITUD_UMBRAL) {
+                    framesConsistentes++;
+                } else {
+                    framesConsistentes = 1; // Reinicia consistencia si el gesto cambia mucho
+                }
+                ultimoInputVector = inputVector.clone();
+            } else {
+                framesValidos = Math.max(0, framesValidos - 2); // Penaliza frames sin manos
+                framesConsistentes = 0;
+                ultimoInputVector = null;
+            }
+
             if (framesBuffer.size() == MAX_FRAMES) {
                 framesBuffer.pollFirst(); // Eliminar el frame más antiguo
             }
@@ -336,7 +370,11 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
 
             long currentTime = System.currentTimeMillis();
 
-            if (framesBuffer.size() == MAX_FRAMES) {
+            if (
+                    framesBuffer.size() == MAX_FRAMES &&
+                            framesValidos >= MIN_FRAMES_VALIDOS &&
+                            framesConsistentes >= MIN_FRAMES_CONSISTENTES
+            ) {
                 try {
                     float[][][] inputSequence = createInputSequence();
                     String detectedGesture = runGestureInference(inputSequence);
@@ -354,8 +392,44 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
                 }
             }
 
+            // === BARRA DE PROGRESO: mostrar solo mientras no se cumple la condición de predicción ===
+            if (
+                    framesBuffer.size() < MAX_FRAMES ||
+                            framesValidos < MIN_FRAMES_VALIDOS ||
+                            framesConsistentes < MIN_FRAMES_CONSISTENTES
+            ) {
+                float p1 = Math.min(1f, framesBuffer.size() / (float)MAX_FRAMES);
+                float p2 = Math.min(1f, framesValidos / (float)MIN_FRAMES_VALIDOS);
+                float p3 = Math.min(1f, framesConsistentes / (float)MIN_FRAMES_CONSISTENTES);
+                float progreso = Math.min(p1, Math.min(p2, p3));
+                int barraWidth = (int)(bufferedBitmap.getWidth() * 0.5f);
+                int barraHeight = 20;
+                int barraX = 30;
+                int barraY = 130;
+
+                // Barra base
+                Paint barraFondo = new Paint();
+                barraFondo.setColor(Color.DKGRAY);
+                canvas.drawRect(barraX, barraY, barraX + barraWidth, barraY + barraHeight, barraFondo);
+
+                // Barra progreso
+                Paint barraProgreso = new Paint();
+                barraProgreso.setColor(Color.CYAN);
+                canvas.drawRect(barraX, barraY, barraX + (int)(barraWidth * progreso), barraY + barraHeight, barraProgreso);
+
+                Paint textoBarra = new Paint();
+                textoBarra.setColor(Color.WHITE);
+                textoBarra.setTextSize(28f);
+                canvas.drawText(
+                        "Progreso: " + (int)(progreso * 100) + "%",
+                        barraX, barraY + barraHeight + 35, textoBarra
+                );
+            }
+
             // Mostrar último gesto mientras no expire el tiempo
             if (currentTime - lastGestureTime < GESTURE_DISPLAY_DURATION_MS && !lastGesture.isEmpty()) {
+
+
                 Paint textPaint = new Paint();
                 textPaint.setColor(Color.YELLOW);
                 textPaint.setTextSize(40f);
