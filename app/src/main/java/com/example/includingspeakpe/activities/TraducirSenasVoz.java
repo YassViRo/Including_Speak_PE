@@ -15,6 +15,7 @@ import android.graphics.YuvImage;
 import android.os.Bundle;
 import android.util.Log;
 import android.util.Size;
+import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.Toast;
 
@@ -63,7 +64,12 @@ import java.util.concurrent.Executors;
 import java.util.Locale;
 import android.speech.tts.TextToSpeech;
 
-public class SimpleHandDetectionActivity extends AppCompatActivity {
+public class TraducirSenasVoz extends AppCompatActivity {
+
+    private boolean isFrontCamera = false;
+
+    private CameraSelector cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA;
+
     private static final String TAG = "HandDetectionActivity";
     private static final int CAMERA_PERMISSION_CODE = 1001;
     private static final int TARGET_WIDTH = 640;
@@ -122,7 +128,7 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
             {0, 17},
     };
 
-    public SimpleHandDetectionActivity() {
+    public TraducirSenasVoz() {
         landmarkPaint = new Paint();
         landmarkPaint.setColor(Color.RED);
         landmarkPaint.setStyle(Paint.Style.FILL);
@@ -137,10 +143,19 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_simple_hand_detection);
+        setContentView(R.layout.activity_traducir_senas_voz);
 
         overlayImageView = findViewById(R.id.overlay_image_view);
         previewView = findViewById(R.id.preview_view);
+
+        Button btnSwitchCamera = findViewById(R.id.btn_switch_camera);
+        btnSwitchCamera.setOnClickListener(v -> {
+            isFrontCamera = !isFrontCamera;
+            cameraSelector = isFrontCamera
+                    ? CameraSelector.DEFAULT_FRONT_CAMERA
+                    : CameraSelector.DEFAULT_BACK_CAMERA;
+            startCamera();
+        });
 
         // Inicializa TTS
         tts = new TextToSpeech(this, status -> {
@@ -554,8 +569,6 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
 
                 imageAnalysis.setAnalyzer(cameraExecutor, this::analyzeImage);
 
-                CameraSelector cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA;
-
                 cameraProvider.unbindAll();
                 cameraProvider.bindToLifecycle(this, cameraSelector, preview, imageAnalysis);
 
@@ -602,7 +615,9 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
 
         Matrix matrix = new Matrix();
         matrix.postRotate(imageProxy.getImageInfo().getRotationDegrees());
-        matrix.postScale(-1f, 1f);  // espejo horizontal (cámara frontal)
+        if (isFrontCamera) {
+            matrix.postScale(-1f, 1f);  // espejo horizontal SOLO para la cámara frontal
+        }
 
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
     }
