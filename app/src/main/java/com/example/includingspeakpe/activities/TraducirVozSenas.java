@@ -3,6 +3,7 @@ package com.example.includingspeakpe.activities;
 import android.content.Intent;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
+import android.view.View;
 import android.widget.VideoView;
 import android.widget.Button;
 import android.widget.TextView;
@@ -20,15 +21,22 @@ import android.net.Uri;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import androidx.cardview.widget.CardView;
 
 public class TraducirVozSenas extends AppCompatActivity {
     private static final int REQ_CODE_SPEECH_INPUT = 100;
     private VideoView videoView;
-    private Button btnMicrofono;
+
+    private CardView cardMicrofono, cardCancelar;
+
+
     private TextView fraseText;
 
     private Queue<String> videosPorReproducir = new LinkedList<>();
     private String fraseReconocidaCompleta = "";
+
+    private final Runnable limpiarMensajeRunnable = () -> fraseText.setText("");
+
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -36,11 +44,14 @@ public class TraducirVozSenas extends AppCompatActivity {
         setContentView(R.layout.activity_traducir_voz_senas);
 
         videoView = findViewById(R.id.video_view);
-        btnMicrofono = findViewById(R.id.btn_microfono);
+        cardMicrofono = findViewById(R.id.card_microfono);
         fraseText = findViewById(R.id.frase_text);
+        cardCancelar = findViewById(R.id.card_cancelar);
 
-        btnMicrofono.setOnClickListener(v -> iniciarReconocimientoVoz());
+        cardMicrofono.setOnClickListener(v -> iniciarReconocimientoVoz());
         videoView.setOnCompletionListener(mp -> reproducirSiguienteEnCola());
+        cardCancelar.setOnClickListener(v -> cancelarTraduccion());
+        cardCancelar.setVisibility(View.GONE);
     }
 
     private void iniciarReconocimientoVoz() {
@@ -54,6 +65,16 @@ public class TraducirVozSenas extends AppCompatActivity {
             fraseText.setText("No se puede iniciar el reconocimiento de voz.");
         }
     }
+
+    private void cancelarTraduccion() {
+        videosPorReproducir.clear();
+        videoView.stopPlayback();
+        videoView.setBackgroundColor(0xFF000000); // Fondo negro
+        fraseText.setText("Traducción cancelada.");
+        cardCancelar.setVisibility(View.GONE); // Oculta el botón
+        fraseText.postDelayed(limpiarMensajeRunnable, 3000); // 3 segundos
+    }
+
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -81,6 +102,10 @@ public class TraducirVozSenas extends AppCompatActivity {
                 }
                 fraseReconocidaCompleta = fraseReconocida.length() > 0 ? fraseReconocida.toString() : "No se encontraron señas.";
                 fraseText.setText(fraseReconocidaCompleta);
+
+                // AQUÍ VA
+                cardCancelar.setVisibility(videosPorReproducir.isEmpty() ? View.GONE : View.VISIBLE);
+
                 reproducirSiguienteEnCola();
             }
         }
@@ -88,12 +113,16 @@ public class TraducirVozSenas extends AppCompatActivity {
 
     private void reproducirSiguienteEnCola() {
         if (videosPorReproducir.isEmpty()) {
-            fraseText.setText("Listo. Pulsa Hablar para otra traducción.");
+            fraseText.setText("¡Traducción completada con éxito!");
             videoView.stopPlayback();
+            videoView.setBackgroundColor(0xFF000000); // Fondo negro
+            cardCancelar.setVisibility(View.GONE); // OCULTAR AQUÍ
+            fraseText.postDelayed(limpiarMensajeRunnable, 3000); // Opcional
             return;
         }
+        cardCancelar.setVisibility(View.VISIBLE); // Mostrar mientras haya videos
         String palabra = videosPorReproducir.poll();
-        // NO pongas fraseText.setText("Seña: " + palabra); // <-- Esto lo quitas
+        videoView.setBackgroundColor(0x00000000); // Quitar fondo negro
         reproducirVideoParaPalabra(palabra);
     }
 
@@ -112,11 +141,13 @@ public class TraducirVozSenas extends AppCompatActivity {
             fos.close();
             is.close();
 
+            videoView.setBackgroundColor(0x00000000); // Quitar fondo negro
             videoView.setVideoURI(Uri.fromFile(tempFile));
             videoView.start();
 
         } catch (Exception e) {
             videoView.stopPlayback();
+            videoView.setBackgroundColor(0xFF000000); // Fondo negro si falla
             videoView.postDelayed(this::reproducirSiguienteEnCola, 800);
         }
     }
