@@ -195,6 +195,7 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
                     .build();
 
             faceLandmarker = FaceLandmarker.createFromOptions(this, options);
+            Log.d(TAG, "FaceLandmarker cargado correctamente");
         } catch (Exception e) {
             Log.e(TAG, "Error initializing FaceLandmarker: ", e);
             Toast.makeText(this, "Error initializing face detection", Toast.LENGTH_SHORT).show();
@@ -204,14 +205,14 @@ public class SimpleHandDetectionActivity extends AppCompatActivity {
     private void initializeTFLite() {
         try {
             Log.d(TAG, "Cargando modelo TFLite...");
-
             Interpreter.Options options = new Interpreter.Options();
-            options.setUseNNAPI(false); // Desactiva NNAPI si tienes problemas adicionales
+            options.setUseNNAPI(false);
 
             tfliteInterpreter = new Interpreter(loadModelFile("modelo_gestos_with_eyes.tflite"), options);
             Log.d(TAG, "Modelo TFLite cargado correctamente");
 
             labels = loadLabels("labels_with_eyes.txt");
+            Log.d(TAG, "Etiquetas cargadas correctamente: " + labels.size());
         } catch (IOException e) {
             Log.e(TAG, "Error initializing TensorFlow Lite.", e);
         } catch (Exception e) {

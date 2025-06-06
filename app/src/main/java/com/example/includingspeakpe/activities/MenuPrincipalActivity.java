@@ -156,33 +156,29 @@ public class MenuPrincipalActivity extends AppCompatActivity {
 
 
     private void checkUserSession() {
-        try {
-            Toast.makeText(this, "Inicio de sesión exitoso", Toast.LENGTH_SHORT).show();
-            SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-            String token = prefs.getString("token", null);
-            String tipoUsuario = prefs.getString("tipo_usuario", null);
+        Toast.makeText(this, "Inicio de sesión exitoso", Toast.LENGTH_SHORT).show();
+        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
+        String token = prefs.getString("token", null);
+        String tipoUsuario = prefs.getString("tipo_usuario", null);
 
-            // Verificar si el token es nulo o ha expirado
-            if (token == null || isTokenExpired()) {
-                // Token expirado o no existe, redirigir a login
-                Intent intent = new Intent(this, IniciarSesionActivity.class);
-                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                startActivity(intent);
-                finish();
-                return;
-            }
+        // Si el token es nulo o ha expirado
+        if (token == null || isTokenExpired()) {
+            // Ir a login y limpiar pila
+            Intent intent = new Intent(this, IniciarSesionActivity.class);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish(); // IMPORTANTE: cerrar la actividad actual
+            return;
+        }
 
-            // Token válido, verificar tipo de usuario
-            if ("A".equals(tipoUsuario)) {
-
-                // Redirigir a MenuReportesActivity
-                Intent intent = new Intent(this, MenuReportesActivity.class);
-                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                startActivity(intent);
-                finish();
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error en checkExistingSession: " + e.getMessage());
+        // Token válido, verifica tipo usuario (opcional)
+        if ("A".equals(tipoUsuario)) {
+            Intent intent = new Intent(this, MenuReportesActivity.class);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish();
+            return;
         }
     }
+
 }

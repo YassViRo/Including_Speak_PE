@@ -140,7 +140,7 @@ public class IniciarSesionActivity extends AppCompatActivity {
                                 response.errorBody().string() : "Error desconocido";
                         Log.e(TAG, "Error en respuesta: " + errorBody);
                         Toast.makeText(IniciarSesionActivity.this,
-                                "Error: Usuario no encontrado", Toast.LENGTH_SHORT).show();
+                                "Usuario no encontrado", Toast.LENGTH_SHORT).show();
                     }
                 } catch (Exception e) {
                     Log.e(TAG, "Error procesando respuesta: " + e.getMessage());
