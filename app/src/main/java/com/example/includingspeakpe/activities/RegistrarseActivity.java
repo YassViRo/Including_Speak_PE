@@ -1,8 +1,7 @@
-package com.example.includingspeakpe;
+package com.example.includingspeakpe.activities;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.os.Handler;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
@@ -18,13 +17,10 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.includingspeakpe.R;
 import com.example.includingspeakpe.api.ApiClient;
 import com.example.includingspeakpe.models.ApiResponse;
 import com.example.includingspeakpe.models.EnviarCodigoRequest;
-import com.example.includingspeakpe.models.RegistroRequest;
-import com.example.includingspeakpe.models.RegistroResponse;
-
-import java.io.IOException;
 
 import retrofit2.Call;
 import retrofit2.Callback;

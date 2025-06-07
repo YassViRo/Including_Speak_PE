@@ -11,16 +11,23 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.PopupMenu;
+import android.widget.RatingBar;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.bumptech.glide.Glide;
-import com.example.includingspeakpe.IniciarSesionActivity;
 import com.example.includingspeakpe.R;
 import com.example.includingspeakpe.api.ApiClient;
+import com.example.includingspeakpe.models.ApiResponse;
+import com.example.includingspeakpe.models.SesionFinRequest;
 import com.example.includingspeakpe.models.Usuario;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -137,7 +144,60 @@ public class MenuPrincipalActivity extends AppCompatActivity {
     }
 
     private void cerrarSesion() {
-        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
+        // Mostrar diálogo de calificación
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_rating, null);
+        RatingBar ratingBar = dialogView.findViewById(R.id.ratingBar);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Califica tu experiencia")
+                .setView(dialogView)
+                .setPositiveButton("Enviar", (dialog, which) -> {
+                    int valoracion = (int) ratingBar.getRating();
+                    enviarCierreSesion(valoracion); // Llama a un método para hacer la petición
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private void enviarCierreSesion(int valoracion) {
+        int idSesion = prefs.getInt("id_sesion", -1);
+        String token = prefs.getString("token", null);
+
+        if (idSesion == -1 || token == null) {
+            cerrarSesionLocal(); // Solo limpia preferencias y sale
+            return;
+        }
+
+        // Fecha y hora UTC-5
+        TimeZone tz = TimeZone.getTimeZone("America/Lima");
+        SimpleDateFormat sdfFecha = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+        SimpleDateFormat sdfHora = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
+        sdfFecha.setTimeZone(tz);
+        sdfHora.setTimeZone(tz);
+
+        String fechaFin = sdfFecha.format(new Date());
+        String horaFin = sdfHora.format(new Date());
+
+        SesionFinRequest finRequest = new SesionFinRequest(fechaFin, horaFin, valoracion);
+
+        ApiClient.getApiService().finalizarSesion(idSesion, "Bearer " + token, finRequest)
+                .enqueue(new Callback<ApiResponse>() {
+                    @Override
+                    public void onResponse(Call<ApiResponse> call, Response<ApiResponse> response) {
+                        Log.d(TAG, "Cierre de sesión registrado");
+                        Log.d("CerrarSesion", "idSesion=" + idSesion + " token=" + token + " valoracion=" + valoracion);
+                        cerrarSesionLocal();
+                    }
+                    @Override
+                    public void onFailure(Call<ApiResponse> call, Throwable t) {
+                        Log.e(TAG, "Error al registrar cierre de sesión: " + t.getMessage());
+                        cerrarSesionLocal();
+                    }
+                });
+    }
+
+    // Solo limpia preferencias y abre la pantalla de login
+    private void cerrarSesionLocal() {
         SharedPreferences.Editor editor = prefs.edit();
         editor.clear();
         editor.apply();

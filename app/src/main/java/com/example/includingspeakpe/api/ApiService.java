@@ -10,6 +10,9 @@ import com.example.includingspeakpe.models.RegistroRequest;
 import com.example.includingspeakpe.models.RegistroResponse;
 import com.example.includingspeakpe.models.ActualizarUsuarioRequest;
 import com.example.includingspeakpe.models.ActualizarUsuarioResponse;
+import com.example.includingspeakpe.models.SesionFinRequest;
+import com.example.includingspeakpe.models.SesionRequest;
+import com.example.includingspeakpe.models.SesionResponse;
 import com.example.includingspeakpe.models.Usuario;
 import com.example.includingspeakpe.models.VerificarCodigoRequest;
 
@@ -59,4 +62,21 @@ public interface ApiService {
 
     @POST("/api_recuperar_password")
     Call<ApiResponse> cambiarPassword(@Body CambiarPasswordRequest request);
+
+
+    //SESIÓN
+    @POST("api_sesion")
+    Call<SesionResponse> crearSesion(
+            @Header("Authorization") String token,
+            @Body SesionRequest sesionRequest
+    );
+
+    @PUT("/api_sesion/{id_sesion}/fin")
+    Call<ApiResponse> finalizarSesion(
+            @Path("id_sesion") int idSesion,
+            @Header("Authorization") String token,
+            @Body SesionFinRequest finRequest
+    );
+
+
 }

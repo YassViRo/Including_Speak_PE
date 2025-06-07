@@ -31,16 +31,16 @@
 
         <!-- Activity para iniciar sesión (ya NO es launcher) -->
         <activity
-            android:name=".IniciarSesionActivity"
+            android:name=".activities.IniciarSesionActivity"
             android:exported="true">
         </activity>
 
-        <activity android:name=".RegistrarseActivity" />
+        <activity android:name=".activities.RegistrarseActivity" />
         <activity android:name=".activities.MenuPrincipalActivity" />
         <activity android:name=".activities.PerfilUsuarioActivity" />
         <activity android:name=".activities.MenuReportesActivity" android:exported="false" />
-        <activity android:name=".VerificarCodigoActivity" />
-        <activity android:name=".RecuperarPasswordActivity" />
+        <activity android:name=".activities.VerificarCodigoActivity" />
+        <activity android:name=".activities.RecuperarPasswordActivity" />
         <activity android:name=".activities.TraducirSenasVoz" />
         <activity android:name=".activities.TraducirVozSenas" />
 

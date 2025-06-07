@@ -1,6 +1,5 @@
-package com.example.includingspeakpe;
+package com.example.includingspeakpe.activities;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -13,6 +12,7 @@ import android.util.Patterns;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.includingspeakpe.R;
 import com.example.includingspeakpe.api.ApiClient;
 import com.example.includingspeakpe.models.EnviarCodigoRequest;
 import com.example.includingspeakpe.models.VerificarCodigoRequest;

@@ -1,18 +1,15 @@
 package com.example.includingspeakpe.activities;
 
 import android.Manifest;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
-import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Log;
-import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -24,10 +21,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
-import androidx.loader.content.CursorLoader;
 
 import com.bumptech.glide.Glide;
-import com.example.includingspeakpe.IniciarSesionActivity;
 import com.example.includingspeakpe.R;
 import com.example.includingspeakpe.api.ApiClient;
 import com.example.includingspeakpe.models.ActualizarUsuarioRequest;

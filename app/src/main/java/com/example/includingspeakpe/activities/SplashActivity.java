@@ -5,7 +5,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.example.includingspeakpe.IniciarSesionActivity;
 import com.example.includingspeakpe.R;
 
 public class SplashActivity extends AppCompatActivity {

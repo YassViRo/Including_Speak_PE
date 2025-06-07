@@ -1,10 +1,9 @@
-package com.example.includingspeakpe;
+package com.example.includingspeakpe.activities;
 
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.util.Log;
-import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -12,13 +11,17 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.example.includingspeakpe.activities.MenuPrincipalActivity;
-import com.example.includingspeakpe.activities.MenuReportesActivity;
+import com.example.includingspeakpe.R;
 import com.example.includingspeakpe.api.ApiClient;
 import com.example.includingspeakpe.models.LoginRequest;
 import com.example.includingspeakpe.models.LoginResponse;
+import com.example.includingspeakpe.models.SesionRequest;
+import com.example.includingspeakpe.models.SesionResponse;
 
-import java.io.IOException;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -181,7 +184,46 @@ public class IniciarSesionActivity extends AppCompatActivity {
             editor.apply();
 
             Log.d(TAG, "Datos de usuario guardados correctamente");
-            redirectBasedOnUserType(loginResponse.getTipo_usuario());
+
+            // === Crear sesión ===
+            TimeZone tz = TimeZone.getTimeZone("America/Lima");
+            SimpleDateFormat sdfFecha = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+            SimpleDateFormat sdfHora = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
+            sdfFecha.setTimeZone(tz);
+            sdfHora.setTimeZone(tz);
+
+            String fechaInicio = sdfFecha.format(new Date());
+            String horaInicio = sdfHora.format(new Date());
+            int valoracion = 0;
+
+            SesionRequest sesionRequest = new SesionRequest(fechaInicio, horaInicio, valoracion);
+            String token = loginResponse.getAccessToken();
+
+            ApiClient.getApiService().crearSesion("Bearer " + token, sesionRequest)
+                    .enqueue(new retrofit2.Callback<SesionResponse>() {
+                        @Override
+                        public void onResponse(Call<SesionResponse> call, Response<SesionResponse> response) {
+                            if (response.isSuccessful() && response.body() != null && response.body().isExito()) {
+                                int idSesion = response.body().getId_sesion();
+                                // Guardar idSesion en SharedPreferences para usarlo al cerrar sesión
+                                SharedPreferences.Editor editor = getSharedPreferences("UserPrefs", MODE_PRIVATE).edit();
+                                editor.putInt("id_sesion", idSesion);
+                                editor.apply();
+                                Log.d("IniciarSesion", "Sesión creada con ID: " + idSesion);
+                            } else {
+                                Log.e("IniciarSesion", "No se pudo crear la sesión al iniciar");
+                            }
+                            // Redirige después de intentar crear sesión
+                            redirectBasedOnUserType(loginResponse.getTipo_usuario());
+                        }
+
+                        @Override
+                        public void onFailure(Call<SesionResponse> call, Throwable t) {
+                            Log.e("IniciarSesion", "Error al crear sesión: " + t.getMessage());
+                            // Redirige aunque falle, para no trabar al usuario
+                            redirectBasedOnUserType(loginResponse.getTipo_usuario());
+                        }
+                    });
 
         } catch (Exception e) {
             Log.e(TAG, "Error guardando datos: " + e.getMessage());
