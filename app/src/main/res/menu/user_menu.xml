@@ -2,8 +2,10 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
         android:id="@+id/menu_perfil"
-        android:title="Editar Perfil" />
+        android:title="Ver perfil"
+        android:icon="@drawable/ic_usuario" />
     <item
         android:id="@+id/menu_cerrar_sesion"
-        android:title="Cerrar Sesión" />
+        android:title="Cerrar sesión"
+        android:icon="@drawable/ic_salir" />
 </menu>

@@ -13,6 +13,19 @@
         android:background="@color/white"
         android:elevation="4dp">
 
+        <TextView
+            android:id="@+id/txtTituloRegistro"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Menú principal"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:textColor="@color/blue"
+            android:layout_centerInParent="true"
+            android:gravity="center"
+            android:ellipsize="end"
+            android:maxLines="1"/>
+
         <!-- Ícono de usuario (derecha) -->
         <ImageView
             android:id="@+id/ic_usuario"
@@ -25,6 +38,7 @@
 
     <!-- Contenedor principal -->
     <LinearLayout
+
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"

@@ -10,12 +10,15 @@ import com.example.includingspeakpe.models.RegistroRequest;
 import com.example.includingspeakpe.models.RegistroResponse;
 import com.example.includingspeakpe.models.ActualizarUsuarioRequest;
 import com.example.includingspeakpe.models.ActualizarUsuarioResponse;
+import com.example.includingspeakpe.models.ReporteTipoTraduccionResponse;
 import com.example.includingspeakpe.models.SesionFinRequest;
 import com.example.includingspeakpe.models.SesionRequest;
 import com.example.includingspeakpe.models.SesionResponse;
 import com.example.includingspeakpe.models.TraduccionRequest;
 import com.example.includingspeakpe.models.Usuario;
 import com.example.includingspeakpe.models.VerificarCodigoRequest;
+
+import java.util.List;
 
 import okhttp3.MultipartBody;
 import retrofit2.Call;
@@ -88,5 +91,12 @@ public interface ApiService {
             @Header("Authorization") String token,
             @Body TraduccionRequest request
     );
+
+    //REPORTE 1
+    @GET("/api_reporte_tipo_traduccion")
+    Call<List<ReporteTipoTraduccionResponse>> getReporteTipoTraduccion(
+            @Header("Authorization") String token
+    );
+
 
 }

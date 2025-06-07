@@ -5,4 +5,8 @@
     <color name="red">#FFFF0000</color>
     <color name="blue">#FF0000FF</color>
     <color name="grey">#FF808080</color>
+    <color name="soft_green">#8000FF00</color>
+
+    <color name="modern_blue">#4285F4</color>
+    <color name="modern_green">#34A853</color>
 </resources>

@@ -3,7 +3,9 @@ package com.example.includingspeakpe.activities;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.ImageView;
+import android.widget.PopupMenu;
 import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -11,14 +13,14 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.example.includingspeakpe.R;
 
 public class MenuReportesActivity extends AppCompatActivity {
-    private ImageView imgBack;
+    private ImageView icUsuario;
     private SharedPreferences prefs;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         try {
             super.onCreate(savedInstanceState);
-            setContentView(R.layout.activity_reportes);
+            setContentView(R.layout.activity_menu_reportes);
 
             prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
             initializeViews();
@@ -32,21 +34,41 @@ public class MenuReportesActivity extends AppCompatActivity {
     }
 
     private void initializeViews() {
-        try {
-            imgBack = findViewById(R.id.imgBack);
-        } catch (Exception e) {
-            e.printStackTrace();
-            Toast.makeText(this, "Error al inicializar vistas", Toast.LENGTH_SHORT).show();
-        }
+        icUsuario = findViewById(R.id.ic_usuario);
+        // NUEVO
+        ImageView icOjo1 = findViewById(R.id.ic_ojo1);
+        // Si quieres también el segundo reporte:
+        // ImageView icOjo2 = findViewById(R.id.ic_ojo2);
+
+        // Listener para ojito 1 (reporte de traducciones por tipo)
+        icOjo1.setOnClickListener(v -> {
+            Intent intent = new Intent(MenuReportesActivity.this, Reporte1ConteoTipoTraduccion.class);
+            startActivity(intent);
+        });
+
+        // Si tienes más reportes, agregas listeners iguales para cada ojito.
     }
 
     private void setupListeners() {
-        try {
-            imgBack.setOnClickListener(v -> mostrarDialogoConfirmacionCerrarSesion());
-        } catch (Exception e) {
-            e.printStackTrace();
-            Toast.makeText(this, "Error al configurar listeners", Toast.LENGTH_SHORT).show();
-        }
+        icUsuario.setOnClickListener(this::showUserMenu);
+    }
+
+    private void showUserMenu(View view) {
+        PopupMenu popup = new PopupMenu(this, view);
+        popup.getMenuInflater().inflate(R.menu.user_menu, popup.getMenu());
+        popup.setOnMenuItemClickListener(item -> {
+            int id = item.getItemId();
+            if (id == R.id.menu_perfil) {
+                Intent intent = new Intent(MenuReportesActivity.this, PerfilUsuarioActivity.class);
+                startActivity(intent);
+                return true;
+            } else if (id == R.id.menu_cerrar_sesion) {
+                mostrarDialogoConfirmacionCerrarSesion();
+                return true;
+            }
+            return false;
+        });
+        popup.show();
     }
 
     private void mostrarDialogoConfirmacionCerrarSesion() {
@@ -59,15 +81,10 @@ public class MenuReportesActivity extends AppCompatActivity {
     }
 
     private void cerrarSesion() {
-        try {
-            SharedPreferences.Editor editor = prefs.edit();
-            editor.clear();
-            editor.apply();
-            redirectToLogin();
-        } catch (Exception e) {
-            e.printStackTrace();
-            Toast.makeText(this, "Error al cerrar sesión", Toast.LENGTH_SHORT).show();
-        }
+        SharedPreferences.Editor editor = prefs.edit();
+        editor.clear();
+        editor.apply();
+        redirectToLogin();
     }
 
     private void redirectToLogin() {
@@ -78,17 +95,10 @@ public class MenuReportesActivity extends AppCompatActivity {
     }
 
     private void checkUserSession() {
-        try {
-            String token = prefs.getString("token", null);
-            String tipoUsuario = prefs.getString("tipo_usuario", null);
-
-            if (token == null || !"A".equals(tipoUsuario)) {
-                Toast.makeText(this, "Sesión no válida para administrador", Toast.LENGTH_SHORT).show();
-                redirectToLogin();
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            Toast.makeText(this, "Error al verificar sesión", Toast.LENGTH_SHORT).show();
+        String token = prefs.getString("token", null);
+        String tipoUsuario = prefs.getString("tipo_usuario", null);
+        if (token == null || !"A".equals(tipoUsuario)) {
+            Toast.makeText(this, "Sesión no válida para administrador", Toast.LENGTH_SHORT).show();
             redirectToLogin();
         }
     }
