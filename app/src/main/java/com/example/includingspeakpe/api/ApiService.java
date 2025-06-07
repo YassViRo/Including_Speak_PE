@@ -10,6 +10,7 @@ import com.example.includingspeakpe.models.RegistroRequest;
 import com.example.includingspeakpe.models.RegistroResponse;
 import com.example.includingspeakpe.models.ActualizarUsuarioRequest;
 import com.example.includingspeakpe.models.ActualizarUsuarioResponse;
+import com.example.includingspeakpe.models.ReporteHoraActividadResponse;
 import com.example.includingspeakpe.models.ReporteMesTraduccionesResponse;
 import com.example.includingspeakpe.models.ReporteTipoTraduccionResponse;
 import com.example.includingspeakpe.models.SesionFinRequest;
@@ -109,5 +110,12 @@ public interface ApiService {
             @Header("Authorization") String token
     );
 
+    //REPORTE 3
+    @GET("/api_reporte_top_horas")
+    Call<List<ReporteHoraActividadResponse>> getReporteTopHoras(
+            @Header("Authorization") String token,
+            @Query("anio") int anio,
+            @Query("mes") int mes
+    );
 
 }

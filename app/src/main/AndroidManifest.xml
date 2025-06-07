@@ -45,6 +45,7 @@
         <activity android:name=".activities.TraducirVozSenas" />
         <activity android:name=".activities.Reporte1TotalTipoTraduccion"/>
         <activity android:name=".activities.Reporte2TotalTraduccionesMes"/>
+        <activity android:name=".activities.Reporte3HorasMayorActividad"/>
 
         <provider
             android:name="androidx.core.content.FileProvider"
