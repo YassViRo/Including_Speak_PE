@@ -46,6 +46,7 @@
         <activity android:name=".activities.Reporte1TotalTipoTraduccion"/>
         <activity android:name=".activities.Reporte2TotalTraduccionesMes"/>
         <activity android:name=".activities.Reporte3HorasMayorActividad"/>
+        <activity android:name=".activities.Reporte4ValoracionesPromedioDia"/>
 
         <provider
             android:name="androidx.core.content.FileProvider"

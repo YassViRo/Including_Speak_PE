@@ -61,7 +61,7 @@ public class MenuReportesActivity extends AppCompatActivity {
         });
 
         icOjo4.setOnClickListener(v -> {
-            Intent intent = new Intent(MenuReportesActivity.this, Reporte3HorasMayorActividad.class);
+            Intent intent = new Intent(MenuReportesActivity.this, Reporte4ValoracionesPromedioDia.class);
             startActivity(intent);
         });
 

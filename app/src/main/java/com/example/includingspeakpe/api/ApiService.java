@@ -13,6 +13,7 @@ import com.example.includingspeakpe.models.ActualizarUsuarioResponse;
 import com.example.includingspeakpe.models.ReporteHoraActividadResponse;
 import com.example.includingspeakpe.models.ReporteMesTraduccionesResponse;
 import com.example.includingspeakpe.models.ReporteTipoTraduccionResponse;
+import com.example.includingspeakpe.models.ReporteValoracionesPromedioResponse;
 import com.example.includingspeakpe.models.SesionFinRequest;
 import com.example.includingspeakpe.models.SesionRequest;
 import com.example.includingspeakpe.models.SesionResponse;
@@ -113,6 +114,14 @@ public interface ApiService {
     //REPORTE 3
     @GET("/api_reporte_top_horas")
     Call<List<ReporteHoraActividadResponse>> getReporteTopHoras(
+            @Header("Authorization") String token,
+            @Query("anio") int anio,
+            @Query("mes") int mes
+    );
+
+    //REPORTE 4
+    @GET("api_reporte_valoraciones_promedio")
+    Call<ReporteValoracionesPromedioResponse> getReporteValoracionesPromedio(
             @Header("Authorization") String token,
             @Query("anio") int anio,
             @Query("mes") int mes
