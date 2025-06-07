@@ -96,4 +96,7 @@ dependencies {
     implementation("org.tensorflow:tensorflow-lite-support:0.4.4")
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
+
+    //Reportes
+    implementation ("com.github.PhilJay:MPAndroidChart:v3.1.0")
 }

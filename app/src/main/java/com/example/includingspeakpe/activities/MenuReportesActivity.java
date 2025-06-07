@@ -37,16 +37,43 @@ public class MenuReportesActivity extends AppCompatActivity {
         icUsuario = findViewById(R.id.ic_usuario);
         // NUEVO
         ImageView icOjo1 = findViewById(R.id.ic_ojo1);
-        // Si quieres también el segundo reporte:
-        // ImageView icOjo2 = findViewById(R.id.ic_ojo2);
+        ImageView icOjo2 = findViewById(R.id.ic_ojo2);
+        ImageView icOjo3 = findViewById(R.id.ic_ojo3);
+        ImageView icOjo4 = findViewById(R.id.ic_ojo4);
+        ImageView icOjo5 = findViewById(R.id.ic_ojo5);
+        ImageView icOjo6 = findViewById(R.id.ic_ojo6);
+
 
         // Listener para ojito 1 (reporte de traducciones por tipo)
         icOjo1.setOnClickListener(v -> {
-            Intent intent = new Intent(MenuReportesActivity.this, Reporte1ConteoTipoTraduccion.class);
+            Intent intent = new Intent(MenuReportesActivity.this, Reporte1TotalTipoTraduccion.class);
             startActivity(intent);
         });
 
-        // Si tienes más reportes, agregas listeners iguales para cada ojito.
+        icOjo2.setOnClickListener(v -> {
+            Intent intent = new Intent(MenuReportesActivity.this, Reporte2TotalTraduccionesMes.class);
+            startActivity(intent);
+        });
+
+        icOjo3.setOnClickListener(v -> {
+            Intent intent = new Intent(MenuReportesActivity.this, Reporte1TotalTipoTraduccion.class);
+            startActivity(intent);
+        });
+
+        icOjo4.setOnClickListener(v -> {
+            Intent intent = new Intent(MenuReportesActivity.this, Reporte1TotalTipoTraduccion.class);
+            startActivity(intent);
+        });
+
+        icOjo5.setOnClickListener(v -> {
+            Intent intent = new Intent(MenuReportesActivity.this, Reporte1TotalTipoTraduccion.class);
+            startActivity(intent);
+        });
+
+        icOjo6.setOnClickListener(v -> {
+            Intent intent = new Intent(MenuReportesActivity.this, Reporte1TotalTipoTraduccion.class);
+            startActivity(intent);
+        });
     }
 
     private void setupListeners() {

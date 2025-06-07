@@ -43,7 +43,8 @@
         <activity android:name=".activities.RecuperarPasswordActivity" />
         <activity android:name=".activities.TraducirSenasVoz" />
         <activity android:name=".activities.TraducirVozSenas" />
-        <activity android:name=".activities.Reporte1ConteoTipoTraduccion"/>
+        <activity android:name=".activities.Reporte1TotalTipoTraduccion"/>
+        <activity android:name=".activities.Reporte2TotalTraduccionesMes"/>
 
         <provider
             android:name="androidx.core.content.FileProvider"
