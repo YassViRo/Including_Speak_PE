@@ -5,4 +5,5 @@
         <item>Femenino</item>
     </string-array>
     <string name="hand_landmarks_overlay">Overlay de puntos de referencia de las manos</string>
+    <string name="volver_atras">Regresar</string>
 </resources>

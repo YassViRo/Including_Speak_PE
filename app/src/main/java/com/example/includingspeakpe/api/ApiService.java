@@ -13,6 +13,7 @@ import com.example.includingspeakpe.models.ActualizarUsuarioResponse;
 import com.example.includingspeakpe.models.SesionFinRequest;
 import com.example.includingspeakpe.models.SesionRequest;
 import com.example.includingspeakpe.models.SesionResponse;
+import com.example.includingspeakpe.models.TraduccionRequest;
 import com.example.includingspeakpe.models.Usuario;
 import com.example.includingspeakpe.models.VerificarCodigoRequest;
 
@@ -28,6 +29,8 @@ import retrofit2.http.Part;
 import retrofit2.http.Path;
 
 public interface ApiService {
+
+    //USUARIO
     @POST("/auth")
     Call<LoginResponse> login(@Body LoginRequest loginRequest);
 
@@ -78,5 +81,12 @@ public interface ApiService {
             @Body SesionFinRequest finRequest
     );
 
+
+    //TRADUCCIÓN
+    @POST("/api_traduccion")
+    Call<ApiResponse> crearTraduccion(
+            @Header("Authorization") String token,
+            @Body TraduccionRequest request
+    );
 
 }

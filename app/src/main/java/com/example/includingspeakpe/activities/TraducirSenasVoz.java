@@ -1,6 +1,7 @@
 package com.example.includingspeakpe.activities;
 
 import android.Manifest;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.AssetFileDescriptor;
 import android.graphics.Bitmap;
@@ -32,6 +33,9 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 import com.example.includingspeakpe.R;
+import com.example.includingspeakpe.api.ApiClient;
+import com.example.includingspeakpe.models.ApiResponse;
+import com.example.includingspeakpe.models.TraduccionRequest;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.mediapipe.tasks.core.BaseOptions;
 import com.google.mediapipe.tasks.vision.core.RunningMode;
@@ -54,16 +58,23 @@ import java.io.InputStreamReader;
 import java.nio.ByteBuffer;
 import java.nio.MappedByteBuffer;
 import java.nio.channels.FileChannel;
+import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.Deque;
 import java.util.List;
+import java.util.TimeZone;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import java.util.Locale;
 import android.speech.tts.TextToSpeech;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class TraducirSenasVoz extends AppCompatActivity {
 
@@ -151,20 +162,29 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_traducir_senas_voz);
 
         overlayImageView = findViewById(R.id.overlay_image_view);
         previewView = findViewById(R.id.preview_view);
 
-        Button btnSwitchCamera = findViewById(R.id.btn_switch_camera);
-        btnSwitchCamera.setOnClickListener(v -> {
+        findViewById(R.id.card_microfono).setOnClickListener(v -> {
+            // Alternar entre cámara frontal y trasera
             isFrontCamera = !isFrontCamera;
             cameraSelector = isFrontCamera
                     ? CameraSelector.DEFAULT_FRONT_CAMERA
                     : CameraSelector.DEFAULT_BACK_CAMERA;
             startCamera();
         });
+
+        // NUEVO: botón CardView gris para regresar
+        findViewById(R.id.card_regresar).setOnClickListener(v -> {
+            finish();
+        });
+
+        ImageView btnAtras = findViewById(R.id.btn_atras);
+        btnAtras.setOnClickListener(v -> finish());
 
         // Inicializa TTS
         tts = new TextToSpeech(this, status -> {
@@ -416,6 +436,8 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     if (!detectedGesture.equals(previousGesture)) {
                         speak(detectedGesture); // Aquí hacemos TTS
                         previousGesture = detectedGesture;
+
+                        registrarTraduccion("senas_a_voz", detectedGesture, detectedGesture);
 
                         // Reset para que la barra/progreso y buffer vuelvan a empezar
                         framesBuffer.clear();
@@ -780,6 +802,48 @@ public class TraducirSenasVoz extends AppCompatActivity {
             isProcessing = false;
         }
     }
+
+    private void registrarTraduccion(String tipo, String textoEntrada, String textoSalida) {
+        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
+        int idSesion = prefs.getInt("id_sesion", -1);
+        String token = prefs.getString("token", null);
+
+        if (idSesion == -1 || token == null) {
+            Toast.makeText(this, "Sesión inválida", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        // Fecha y hora actual
+        TimeZone tz = TimeZone.getTimeZone("America/Lima");
+        SimpleDateFormat sdfFecha = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+        SimpleDateFormat sdfHora = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
+        sdfFecha.setTimeZone(tz);
+        sdfHora.setTimeZone(tz);
+        String fecha = sdfFecha.format(new Date());
+        String hora = sdfHora.format(new Date());
+
+        TraduccionRequest request = new TraduccionRequest(
+                idSesion, tipo, fecha, hora, textoEntrada, textoSalida
+        );
+
+        ApiClient.getApiService().crearTraduccion("Bearer " + token, request)
+                .enqueue(new Callback<ApiResponse>() {
+                    @Override
+                    public void onResponse(Call<ApiResponse> call, Response<ApiResponse> response) {
+                        if (response.isSuccessful()) {
+                            Log.d("Traduccion", "Traducción registrada correctamente");
+                        } else {
+                            Log.e("Traduccion", "Error al registrar traducción");
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(Call<ApiResponse> call, Throwable t) {
+                        Log.e("Traduccion", "Error de conexión: " + t.getMessage());
+                    }
+                });
+    }
+
 
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
