@@ -4,6 +4,7 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:padding="16dp"
+    android:background="#FFFFFF"
     android:gravity="center">
 
     <TextView
@@ -20,6 +21,8 @@
         android:layout_height="wrap_content"
         android:text="Ingrese el código enviado a su correo"
         android:textSize="16sp"
+        android:textColor="#000000"
+        android:textColorHint="#FF000000"
         android:layout_marginBottom="16dp"/>
 
     <EditText
@@ -29,6 +32,8 @@
         android:hint="Código de verificación"
         android:inputType="number"
         android:maxLength="6"
+        android:textColor="#000000"
+        android:textColorHint="#FF000000"
         android:layout_marginBottom="24dp"/>
 
     <Button
@@ -36,5 +41,6 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Verificar"
+        android:textColor="#FFFFFF"
         android:backgroundTint="@color/red"/>
 </LinearLayout>

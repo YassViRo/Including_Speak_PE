@@ -86,7 +86,6 @@ public class MenuPrincipalActivity extends AppCompatActivity {
 
     private void initializeViews() {
         icUsuario = findViewById(R.id.ic_usuario);
-        icMenu = findViewById(R.id.ic_menu);
         btnCapturarVoz = findViewById(R.id.btnCapturarVoz);
         btnCapturarSenas = findViewById(R.id.btnCapturarSeñas);
     }

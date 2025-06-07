@@ -4,6 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="#FFFFFF"
     tools:context=".IniciarSesionActivity">
 
     <ImageView
@@ -56,13 +57,15 @@
         android:id="@+id/txtCorreo"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:hint="micorreo2402@email.com"
+        android:hint="Ingresar correo electrónico"
         app:layout_constraintTop_toBottomOf="@id/etiquetaCorreo"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         android:layout_marginTop="8dp"
         android:layout_marginStart="20dp"
         android:layout_marginEnd="20dp"
+        android:textColor="#000000"
+        android:textColorHint="#FF000000"
         android:inputType="textEmailAddress"/>
 
     <TextView
@@ -80,13 +83,15 @@
         android:id="@+id/txtContrasena"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:hint="********"
+        android:hint="Ingresar contraseña"
         app:layout_constraintTop_toBottomOf="@id/etiquetaContrasena"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         android:layout_marginTop="8dp"
         android:layout_marginStart="20dp"
         android:layout_marginEnd="20dp"
+        android:textColor="#000000"
+        android:textColorHint="#FF000000"
         android:inputType="textPassword"/>
 
     <Button
@@ -94,6 +99,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:text="Ingresar"
+        android:textColor="#FFFFFF"
         app:layout_constraintTop_toBottomOf="@id/txtContrasena"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -111,6 +117,8 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
+        android:textColor="#000000"
+        android:textColorHint="#FF000000"
         android:layout_marginBottom="60dp"/>
 
     <!-- Add this before the txtRegistrarse TextView in your existing layout -->

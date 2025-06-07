@@ -13,15 +13,6 @@
         android:background="@color/white"
         android:elevation="4dp">
 
-        <!-- Ícono de menú (izquierda) -->
-        <ImageView
-            android:id="@+id/ic_menu"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:src="@drawable/ic_menu"
-            android:layout_alignParentStart="true"
-            android:layout_centerVertical="true"/>
-
         <!-- Ícono de usuario (derecha) -->
         <ImageView
             android:id="@+id/ic_usuario"

@@ -131,9 +131,9 @@ public class RegistrarseActivity extends AppCompatActivity {
         ArrayAdapter<CharSequence> adapter = ArrayAdapter.createFromResource(
                 this,
                 R.array.opciones_genero,
-                android.R.layout.simple_spinner_item
+                R.layout.spinner_item_black // <-- Aquí va tu layout personalizado
         );
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        adapter.setDropDownViewResource(R.layout.spinner_item_black); // <-- Para el desplegable
         spnGenero.setAdapter(adapter);
     }
 
