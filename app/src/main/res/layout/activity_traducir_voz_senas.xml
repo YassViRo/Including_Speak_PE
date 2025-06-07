@@ -5,8 +5,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Contenedor de video, 70% arriba -->
-    <FrameLayout
+    <!-- Contenedor de video, 70% arriba, con relación 9:16 (720x1280) -->
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/video_container"
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -14,11 +14,36 @@
         app:layout_constraintBottom_toTopOf="@id/frase_text"
         app:layout_constraintHeight_percent="0.7">
 
+        <!-- Cuadro informativo arriba del video -->
+        <TextView
+            android:id="@+id/label_palabra_actual"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_label"
+            android:textColor="#FFF"
+            android:textSize="20sp"
+            android:padding="12dp"
+            android:layout_marginTop="24dp"
+            android:layout_marginBottom="8dp"
+            android:layout_gravity="center_horizontal"
+            android:elevation="4dp"
+            android:visibility="gone"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"/>
+
+
         <VideoView
             android:id="@+id/video_view"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"/>
-    </FrameLayout>
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            app:layout_constraintDimensionRatio="12:16"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            android:background="#000"/>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
     <!-- Frase reconocida, justo sobre los botones -->
     <TextView
@@ -57,7 +82,7 @@
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:padding="16dp"
-            android:background="#42B977"> <!-- VERDE -->
+            android:background="#42B977">
 
             <ImageView
                 android:layout_width="48dp"
@@ -97,7 +122,7 @@
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:padding="16dp"
-            android:background="#EF5C62"> <!-- ROJO -->
+            android:background="#EF5C62">
 
             <ImageView
                 android:layout_width="48dp"

@@ -13,6 +13,7 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.YuvImage;
 import android.os.Bundle;
+import android.speech.tts.Voice;
 import android.util.Log;
 import android.util.Size;
 import android.widget.Button;
@@ -96,13 +97,16 @@ public class TraducirSenasVoz extends AppCompatActivity {
     private Interpreter tfliteInterpreter;
     private List<String> labels;
 
-    private final int MAX_FRAMES = 40; // Ajusta esto al mismo MAX_FRAMES de Python
+    private final int MAX_FRAMES = 60; // Ajusta esto al mismo MAX_FRAMES de Python
 
     private static final int NUM_HANDS = 2;
     private static final int NUM_LANDMARKS = 21;
     private static final int LANDMARK_DIMS = 3;
+
+    private static final int NUM_EYE_POINTS = 32;
+    private static final int NUM_IMPORTANT_HAND_POINTS = 5;
     private static final int EYE_FEATURES = 4; // (x, y) de cada ojo
-    private static final int FEATURE_LENGTH = 130;
+    private static final int FEATURE_LENGTH = 550;
 
     private TextToSpeech tts;
     private String previousGesture = "";
@@ -119,6 +123,11 @@ public class TraducirSenasVoz extends AppCompatActivity {
     private String lastGesture = "";
     private long lastGestureTime = 0;
     private static final long GESTURE_DISPLAY_DURATION_MS = 2000;
+
+    private static final int[] INDICES_PUNTOS_OJO_IZQ = {33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246};
+    private static final int[] INDICES_PUNTOS_OJO_DER = {362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398};
+    private static final int[] PUNTOS_MANO_IMPORTANTES = {4, 8, 12, 16, 20}; // puntas de dedos
+
     private static final int[][] HAND_CONNECTIONS = {
             {0, 1}, {1, 2}, {2, 3}, {3, 4},
             {0, 5}, {5, 6}, {6, 7}, {7, 8},
@@ -160,8 +169,17 @@ public class TraducirSenasVoz extends AppCompatActivity {
         // Inicializa TTS
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
-                tts.setLanguage(new Locale("es", "ES")); // Español España (ajusta si quieres)
-                tts.setSpeechRate(0.95f); // Velocidad normal
+                tts.setLanguage(new Locale("es", "ES"));
+                // Busca voz masculina
+                for (Voice voice : tts.getVoices()) {
+                    if (voice.getLocale().getLanguage().equals("es") &&
+                            voice.getName().toLowerCase().contains("male")) { // o "hombre"
+                        tts.setVoice(voice);
+                        break;
+                    }
+                }
+                tts.setSpeechRate(0.95f);
+                tts.setPitch(0.92f);
             }
         });
 
@@ -240,10 +258,10 @@ public class TraducirSenasVoz extends AppCompatActivity {
             Interpreter.Options options = new Interpreter.Options();
             options.setUseNNAPI(false);
 
-            tfliteInterpreter = new Interpreter(loadModelFile("modelo_gestos_with_eyes.tflite"), options);
+            tfliteInterpreter = new Interpreter(loadModelFile("modelo_gestos_with_full_features.tflite"), options);
             Log.d(TAG, "Modelo TFLite cargado correctamente");
 
-            labels = loadLabels("labels_with_eyes.txt");
+            labels = loadLabels("labels_with_full_features.txt");
             Log.d(TAG, "Etiquetas cargadas correctamente: " + labels.size());
         } catch (IOException e) {
             Log.e(TAG, "Error initializing TensorFlow Lite.", e);
@@ -398,6 +416,12 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     if (!detectedGesture.equals(previousGesture)) {
                         speak(detectedGesture); // Aquí hacemos TTS
                         previousGesture = detectedGesture;
+
+                        // Reset para que la barra/progreso y buffer vuelvan a empezar
+                        framesBuffer.clear();
+                        framesValidos = 0;
+                        framesConsistentes = 0;
+                        ultimoInputVector = null;
                     }
 
                     lastGesture = detectedGesture;
@@ -473,7 +497,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
     private float[] createInputVector(HandLandmarkerResult handResult, FaceLandmarkerResult faceResult) {
         List<Float> inputList = new ArrayList<>();
 
-        // Agrega landmarks de hasta NUM_HANDS
+        // 1. Landmarks de manos (2 manos x 21 x 3)
         for (int handIdx = 0; handIdx < NUM_HANDS; handIdx++) {
             if (handResult != null && handResult.landmarks().size() > handIdx) {
                 List<NormalizedLandmark> handLandmarks = handResult.landmarks().get(handIdx);
@@ -483,35 +507,140 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     inputList.add(lm.z());
                 }
             } else {
-                // Rellenar con ceros si no hay mano detectada
-                for (int i = 0; i < NUM_LANDMARKS * LANDMARK_DIMS; i++) {
-                    inputList.add(0f);
-                }
+                for (int i = 0; i < NUM_LANDMARKS * LANDMARK_DIMS; i++) inputList.add(0f);
             }
         }
 
-        // Ojos (si hay cara)
+        // 2. Landmarks de los ojos (32 x 3)
+        List<NormalizedLandmark> faceLandmarks = null;
         if (faceResult != null && !faceResult.faceLandmarks().isEmpty()) {
-            List<NormalizedLandmark> faceLandmarks = faceResult.faceLandmarks().get(0);
-            // Landmarks 468 y 473 típicamente corresponden a los ojos (MediaPipe)
-            NormalizedLandmark leftEye = faceLandmarks.get(468);
-            NormalizedLandmark rightEye = faceLandmarks.get(473);
-            inputList.add(leftEye.x());
-            inputList.add(leftEye.y());
-            inputList.add(rightEye.x());
-            inputList.add(rightEye.y());
+            faceLandmarks = faceResult.faceLandmarks().get(0);
+            for (int idx : INDICES_PUNTOS_OJO_IZQ) {
+                NormalizedLandmark lm = faceLandmarks.get(idx);
+                inputList.add(lm.x());
+                inputList.add(lm.y());
+                inputList.add(lm.z());
+            }
+            for (int idx : INDICES_PUNTOS_OJO_DER) {
+                NormalizedLandmark lm = faceLandmarks.get(idx);
+                inputList.add(lm.x());
+                inputList.add(lm.y());
+                inputList.add(lm.z());
+            }
         } else {
-            for (int i = 0; i < EYE_FEATURES; i++) {
+            for (int i = 0; i < NUM_EYE_POINTS * 3; i++) inputList.add(0f);
+        }
+
+        // 3. Distancias detalladas mano-ojo (2 manos x 5 dedos x 32 puntos ojo)
+        for (int handIdx = 0; handIdx < NUM_HANDS; handIdx++) {
+            if (handResult != null && handResult.landmarks().size() > handIdx && faceLandmarks != null) {
+                List<NormalizedLandmark> handLandmarks = handResult.landmarks().get(handIdx);
+
+                for (int puntoMano : PUNTOS_MANO_IMPORTANTES) {
+                    NormalizedLandmark lmMano = handLandmarks.get(puntoMano);
+
+                    for (int idx : INDICES_PUNTOS_OJO_IZQ) {
+                        NormalizedLandmark lmOjo = faceLandmarks.get(idx);
+                        float d = distancia3D(lmMano, lmOjo);
+                        inputList.add(d);
+                    }
+                    for (int idx : INDICES_PUNTOS_OJO_DER) {
+                        NormalizedLandmark lmOjo = faceLandmarks.get(idx);
+                        float d = distancia3D(lmMano, lmOjo);
+                        inputList.add(d);
+                    }
+                }
+            } else {
+                for (int i = 0; i < NUM_IMPORTANT_HAND_POINTS * NUM_EYE_POINTS; i++) inputList.add(0f);
+            }
+        }
+
+        // 4. Distancias mínimas de cada mano a cada ojo (4 features)
+        for (int handIdx = 0; handIdx < NUM_HANDS; handIdx++) {
+            if (handResult != null && handResult.landmarks().size() > handIdx && faceLandmarks != null) {
+                List<NormalizedLandmark> handLandmarks = handResult.landmarks().get(handIdx);
+
+                // Al ojo izquierdo
+                float minDistIzq = Float.MAX_VALUE;
+                for (int puntoMano : PUNTOS_MANO_IMPORTANTES) {
+                    NormalizedLandmark lmMano = handLandmarks.get(puntoMano);
+                    for (int idx : INDICES_PUNTOS_OJO_IZQ) {
+                        NormalizedLandmark lmOjo = faceLandmarks.get(idx);
+                        float d = distancia2D(lmMano, lmOjo);
+                        if (d < minDistIzq) minDistIzq = d;
+                    }
+                }
+                // Al ojo derecho
+                float minDistDer = Float.MAX_VALUE;
+                for (int puntoMano : PUNTOS_MANO_IMPORTANTES) {
+                    NormalizedLandmark lmMano = handLandmarks.get(puntoMano);
+                    for (int idx : INDICES_PUNTOS_OJO_DER) {
+                        NormalizedLandmark lmOjo = faceLandmarks.get(idx);
+                        float d = distancia2D(lmMano, lmOjo);
+                        if (d < minDistDer) minDistDer = d;
+                    }
+                }
+                inputList.add(minDistIzq == Float.MAX_VALUE ? 0f : minDistIzq);
+                inputList.add(minDistDer == Float.MAX_VALUE ? 0f : minDistDer);
+            } else {
+                inputList.add(0f); // izq
+                inputList.add(0f); // der
+            }
+        }
+
+        // 5. Distancia centro de palma a centro de cada ojo (4 features)
+        for (int handIdx = 0; handIdx < NUM_HANDS; handIdx++) {
+            if (handResult != null && handResult.landmarks().size() > handIdx && faceLandmarks != null) {
+                List<NormalizedLandmark> handLandmarks = handResult.landmarks().get(handIdx);
+                NormalizedLandmark centroPalma = handLandmarks.get(0); // punto 0 = centro palma
+
+                float centroOjoIzqX = 0f, centroOjoIzqY = 0f;
+                for (int idx : INDICES_PUNTOS_OJO_IZQ) {
+                    NormalizedLandmark lm = faceLandmarks.get(idx);
+                    centroOjoIzqX += lm.x();
+                    centroOjoIzqY += lm.y();
+                }
+                centroOjoIzqX /= INDICES_PUNTOS_OJO_IZQ.length;
+                centroOjoIzqY /= INDICES_PUNTOS_OJO_IZQ.length;
+
+                float centroOjoDerX = 0f, centroOjoDerY = 0f;
+                for (int idx : INDICES_PUNTOS_OJO_DER) {
+                    NormalizedLandmark lm = faceLandmarks.get(idx);
+                    centroOjoDerX += lm.x();
+                    centroOjoDerY += lm.y();
+                }
+                centroOjoDerX /= INDICES_PUNTOS_OJO_DER.length;
+                centroOjoDerY /= INDICES_PUNTOS_OJO_DER.length;
+
+                // Distancias (euclideana 2D)
+                float distCentroIzq = (float) Math.sqrt(Math.pow(centroPalma.x() - centroOjoIzqX, 2) + Math.pow(centroPalma.y() - centroOjoIzqY, 2));
+                float distCentroDer = (float) Math.sqrt(Math.pow(centroPalma.x() - centroOjoDerX, 2) + Math.pow(centroPalma.y() - centroOjoDerY, 2));
+                inputList.add(distCentroIzq);
+                inputList.add(distCentroDer);
+            } else {
+                inputList.add(0f);
                 inputList.add(0f);
             }
         }
 
-        // Convertir a array de la longitud fija
+        // --- Completamos a 550 features si faltan ---
         float[] inputArray = new float[FEATURE_LENGTH];
         for (int i = 0; i < FEATURE_LENGTH; i++) {
             inputArray[i] = (i < inputList.size()) ? inputList.get(i) : 0f;
         }
         return inputArray;
+    }
+
+    private float distancia3D(NormalizedLandmark a, NormalizedLandmark b) {
+        return (float) Math.sqrt(
+                Math.pow(a.x() - b.x(), 2) +
+                        Math.pow(a.y() - b.y(), 2) +
+                        Math.pow(a.z() - b.z(), 2));
+    }
+    private float distancia2D(NormalizedLandmark a, NormalizedLandmark b) {
+        return (float) Math.sqrt(
+                Math.pow(a.x() - b.x(), 2) +
+                        Math.pow(a.y() - b.y(), 2));
     }
 
 

@@ -27,6 +27,8 @@ public class TraducirVozSenas extends AppCompatActivity {
     private static final int REQ_CODE_SPEECH_INPUT = 100;
     private VideoView videoView;
 
+    private TextView labelPalabraActual;
+
     private CardView cardMicrofono, cardCancelar;
 
 
@@ -34,6 +36,7 @@ public class TraducirVozSenas extends AppCompatActivity {
 
     private Queue<String> videosPorReproducir = new LinkedList<>();
     private String fraseReconocidaCompleta = "";
+
 
     private final Runnable limpiarMensajeRunnable = () -> fraseText.setText("");
 
@@ -47,6 +50,7 @@ public class TraducirVozSenas extends AppCompatActivity {
         cardMicrofono = findViewById(R.id.card_microfono);
         fraseText = findViewById(R.id.frase_text);
         cardCancelar = findViewById(R.id.card_cancelar);
+        labelPalabraActual = findViewById(R.id.label_palabra_actual);
 
         cardMicrofono.setOnClickListener(v -> iniciarReconocimientoVoz());
         videoView.setOnCompletionListener(mp -> reproducirSiguienteEnCola());
@@ -113,6 +117,7 @@ public class TraducirVozSenas extends AppCompatActivity {
 
     private void reproducirSiguienteEnCola() {
         if (videosPorReproducir.isEmpty()) {
+            labelPalabraActual.setVisibility(View.GONE);
             fraseText.setText("¡Traducción completada con éxito!");
             videoView.stopPlayback();
             videoView.setBackgroundColor(0xFF000000); // Fondo negro
@@ -129,7 +134,11 @@ public class TraducirVozSenas extends AppCompatActivity {
     private void reproducirVideoParaPalabra(String palabra) {
         String nombreArchivo = "CLASES/" + palabra + ".mp4";
         try {
+
             InputStream is = getAssets().open(nombreArchivo);
+
+            labelPalabraActual.setText(palabra);
+            labelPalabraActual.setVisibility(View.VISIBLE);
 
             File tempFile = File.createTempFile("temp_", ".mp4", getCacheDir());
             FileOutputStream fos = new FileOutputStream(tempFile);
