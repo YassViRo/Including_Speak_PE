@@ -66,7 +66,7 @@ public class MenuReportesActivity extends AppCompatActivity {
         });
 
         icOjo5.setOnClickListener(v -> {
-            Intent intent = new Intent(MenuReportesActivity.this, Reporte1TotalTipoTraduccion.class);
+            Intent intent = new Intent(MenuReportesActivity.this, Reporte5ComparativaTipoUsuario.class);
             startActivity(intent);
         });
 

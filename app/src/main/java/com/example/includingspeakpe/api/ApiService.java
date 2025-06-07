@@ -2,6 +2,7 @@ package com.example.includingspeakpe.api;
 
 import com.example.includingspeakpe.models.ApiResponse;
 import com.example.includingspeakpe.models.CambiarPasswordRequest;
+import com.example.includingspeakpe.models.ComparativaTipoUsuarioResponse;
 import com.example.includingspeakpe.models.EnviarCodigoRequest;
 import com.example.includingspeakpe.models.ImageUploadResponse;
 import com.example.includingspeakpe.models.LoginRequest;
@@ -126,5 +127,14 @@ public interface ApiService {
             @Query("anio") int anio,
             @Query("mes") int mes
     );
+
+    //REPORTE 5
+    @GET("/api_comparativa_tipo_usuario")
+    Call<List<ComparativaTipoUsuarioResponse>> getComparativaTipoUsuario(
+            @Header("Authorization") String token,
+            @Query("anio") int anio,
+            @Query("mes") int mes
+    );
+
 
 }

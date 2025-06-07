@@ -18,7 +18,6 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"/>
 
-    <!-- Contenedor principal -->
     <LinearLayout
         android:id="@+id/layoutPrincipal"
         android:layout_width="0dp"
@@ -30,7 +29,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
-        <!-- Título -->
+        <!-- Título principal -->
         <TextView
             android:id="@+id/txtTitulo"
             android:layout_width="wrap_content"
@@ -40,16 +39,24 @@
             android:textStyle="bold"
             android:textColor="@color/blue"
             android:layout_gravity="center"
-            android:layout_marginBottom="18dp"/>
+            android:layout_marginBottom="12dp"/>
 
-        <!-- Filtros Año y Mes -->
+        <!-- Filtro Año y Mes (como en reporte 1) -->
         <LinearLayout
-            android:id="@+id/layoutFiltros"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center"
-            android:layout_marginBottom="18dp">
+            android:gravity="center_vertical"
+            android:layout_marginBottom="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Año:"
+                android:textColor="@color/black"
+                android:textSize="16sp"
+                android:layout_gravity="center"
+                android:layout_marginEnd="8dp"/>
 
             <Spinner
                 android:id="@+id/spinnerAnio"
@@ -58,16 +65,25 @@
                 android:layout_weight="1"
                 android:background="@drawable/contorno_background"
                 android:layout_marginEnd="12dp"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Mes:"
+                android:textColor="@color/black"
+                android:textSize="16sp"
+                android:layout_gravity="center"
+                android:layout_marginEnd="8dp"/>
+
             <Spinner
                 android:id="@+id/spinnerMes"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
-                android:background="@drawable/contorno_background"
-                android:layout_marginStart="12dp"/>
+                android:background="@drawable/contorno_background"/>
         </LinearLayout>
 
-        <!-- Mensaje resumen (opcional, puedes ocultar si no quieres) -->
+        <!-- Mensaje resumen (opcional) -->
         <TextView
             android:id="@+id/txtResumenHoraPico"
             android:layout_width="wrap_content"
@@ -78,6 +94,37 @@
             android:layout_gravity="center"
             android:layout_marginBottom="8dp"
             android:visibility="gone"/>
+
+        <!-- Títulos columnas -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingBottom="2dp"
+            android:paddingTop="4dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:background="#F2F2F2">
+
+            <TextView
+                android:id="@+id/lblHorario"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:text="Horario"
+                android:textStyle="bold"
+                android:textColor="@color/black"
+                android:textSize="16sp"
+                android:layout_weight="1"/>
+
+            <TextView
+                android:id="@+id/lblCantidad"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Cantidad"
+                android:textStyle="bold"
+                android:textColor="@color/black"
+                android:textSize="16sp"/>
+        </LinearLayout>
 
         <!-- Lista de horas TOP -->
         <androidx.recyclerview.widget.RecyclerView

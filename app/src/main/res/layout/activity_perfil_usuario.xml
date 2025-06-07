@@ -1,6 +1,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:background="#FFFFFF"
     android:padding="16dp">
 
@@ -11,15 +12,15 @@
 
         <!-- Flecha de retroceso -->
         <ImageView
-            android:id="@+id/imgBack"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_gravity="start"
+            android:id="@+id/ic_atras"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:src="@drawable/ic_atras"
-            android:contentDescription="Flecha de retroceso"
-            android:layout_marginBottom="16dp"
-            android:clickable="true"
-            android:focusable="true"/>
+            android:layout_marginTop="16dp"
+            android:layout_marginStart="16dp"
+            android:contentDescription="Atrás"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintStart_toStartOf="parent"/>
 
         <!-- Título -->
         <TextView

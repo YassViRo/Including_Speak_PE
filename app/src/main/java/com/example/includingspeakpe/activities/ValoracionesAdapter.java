@@ -31,8 +31,8 @@ public class ValoracionesAdapter extends RecyclerView.Adapter<ValoracionesAdapte
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         ReporteValoracionDiaResponse item = listaDias.get(position);
         holder.txtFecha.setText(item.getFechaFormateada());
-        holder.txtPromedio.setText("Promedio: " + item.promedio_dia);
-        holder.txtSesiones.setText("Sesiones: " + item.total_sesiones);
+        holder.txtPromedio.setText(String.valueOf(item.promedio_dia));
+        holder.txtSesiones.setText(String.valueOf(item.total_sesiones));
     }
 
     @Override
