@@ -18,6 +18,7 @@ import com.example.includingspeakpe.models.ReporteValoracionesPromedioResponse;
 import com.example.includingspeakpe.models.SesionFinRequest;
 import com.example.includingspeakpe.models.SesionRequest;
 import com.example.includingspeakpe.models.SesionResponse;
+import com.example.includingspeakpe.models.SesionesCompletasIncompletasResponse;
 import com.example.includingspeakpe.models.TraduccionRequest;
 import com.example.includingspeakpe.models.Usuario;
 import com.example.includingspeakpe.models.VerificarCodigoRequest;
@@ -136,5 +137,12 @@ public interface ApiService {
             @Query("mes") int mes
     );
 
+    //REPORTE 6
+    @GET("api_sesiones_completas_incompletas")
+    Call<SesionesCompletasIncompletasResponse> getSesionesCompletasIncompletas(
+            @Header("Authorization") String token,
+            @Query("anio") int anio,
+            @Query("mes") int mes
+    );
 
 }

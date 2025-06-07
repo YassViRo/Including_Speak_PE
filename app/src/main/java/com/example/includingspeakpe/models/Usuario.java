@@ -1,16 +1,23 @@
 package com.example.includingspeakpe.models;
 
+import com.google.gson.annotations.SerializedName;
+
 public class Usuario {
     private int id;
     private String nombres;
     private String apellidos;
     private String email;
     private String genero;
+
+    @SerializedName("fecha_nacimiento")
     private String fechaNacimiento;
+
     private String imagen;
 
+    @SerializedName("tipo_usuario")
     private String tipo_usuario;
 
+    @SerializedName("discapacidad_auditiva")
     private String discapacidad_auditiva;
 
     public Usuario(int id, String nombres, String apellidos, String email, String genero, String fechaNacimiento, String imagen, String tipo_usuario, String discapacidad_auditiva) {

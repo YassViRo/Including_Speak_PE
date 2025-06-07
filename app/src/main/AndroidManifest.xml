@@ -48,6 +48,7 @@
         <activity android:name=".activities.Reporte3HorasMayorActividad"/>
         <activity android:name=".activities.Reporte4ValoracionesPromedioDia"/>
         <activity android:name=".activities.Reporte5ComparativaTipoUsuario"/>
+        <activity android:name=".activities.Reporte6SesionesCompletasIncompletas"/>
 
         <provider
             android:name="androidx.core.content.FileProvider"

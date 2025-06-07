@@ -71,7 +71,7 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
         txtApellidos = findViewById(R.id.txtApellidos);
         txtEmail = findViewById(R.id.txtCorreo);
         imgPerfil = findViewById(R.id.imgPerfil);
-        imgBack = findViewById(R.id.imgBack);
+        imgBack = findViewById(R.id.ic_atras);
         btnGuardar = findViewById(R.id.btnGuardar);
     }
 
@@ -94,6 +94,9 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
                     public void onResponse(Call<Usuario> call, Response<Usuario> response) {
                         if (response.isSuccessful() && response.body() != null) {
                             Usuario usuario = response.body();
+                            if(usuario.getNombres() == null) {
+                                Toast.makeText(PerfilUsuarioActivity.this, "Nombre null", Toast.LENGTH_SHORT).show();
+                            }
                             actualizarInterfazUsuario(usuario);
                         } else {
                             try {
@@ -101,17 +104,9 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
                                         response.errorBody().string() : "Error desconocido";
                                 Log.e("API_ERROR", "Error: " + errorBody);
 
-                                if (response.code() == 401) {
-                                    // Token expired or invalid
-                                    Toast.makeText(PerfilUsuarioActivity.this,
-                                            "Sesión expirada. Por favor, inicie sesión nuevamente",
-                                            Toast.LENGTH_SHORT).show();
-                                    logout();
-                                } else {
-                                    Toast.makeText(PerfilUsuarioActivity.this,
-                                            "Error al cargar datos: " + errorBody,
-                                            Toast.LENGTH_SHORT).show();
-                                }
+                                Toast.makeText(PerfilUsuarioActivity.this,
+                                        "Error: " + errorBody,
+                                        Toast.LENGTH_LONG).show();
                             } catch (IOException e) {
                                 e.printStackTrace();
                             }
@@ -120,10 +115,10 @@ public class PerfilUsuarioActivity extends AppCompatActivity {
 
                     @Override
                     public void onFailure(Call<Usuario> call, Throwable t) {
-                        Log.e("API_ERROR", "Error de conexión: " + t.getMessage());
+                        Log.e("API_ERROR", "Error de conexión: " + t.getMessage(), t);
                         Toast.makeText(PerfilUsuarioActivity.this,
                                 "Error de conexión: " + t.getMessage(),
-                                Toast.LENGTH_SHORT).show();
+                                Toast.LENGTH_LONG).show();
                     }
                 });
     }
