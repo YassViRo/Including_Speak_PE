@@ -34,7 +34,7 @@
             android:id="@+id/txtTitulo"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="TOP horas con mayor actividad"
+            android:text="Horas con mayor actividad"
             android:textSize="20sp"
             android:textStyle="bold"
             android:textColor="@color/blue"

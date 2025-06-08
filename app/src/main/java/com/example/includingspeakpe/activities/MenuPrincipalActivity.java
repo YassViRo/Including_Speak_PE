@@ -153,18 +153,26 @@ public class MenuPrincipalActivity extends AppCompatActivity {
                 .setView(dialogView)
                 .setPositiveButton("Enviar", (dialog, which) -> {
                     int valoracion = (int) ratingBar.getRating();
-                    enviarCierreSesion(valoracion); // Llama a un método para hacer la petición
+                    // Si el usuario no selecciona estrellas, podrías interpretar que quiere omitir
+                    if (valoracion == 0) {
+                        enviarCierreSesion(null); // Envia null
+                    } else {
+                        enviarCierreSesion(valoracion);
+                    }
                 })
-                .setNegativeButton("Cancelar", null)
+                .setNegativeButton("Omitir", (dialog, which) -> {
+                    enviarCierreSesion(null); // Envía null si omite feedback
+                })
                 .show();
     }
 
-    private void enviarCierreSesion(int valoracion) {
+
+    private void enviarCierreSesion(Integer valoracion) {
         int idSesion = prefs.getInt("id_sesion", -1);
         String token = prefs.getString("token", null);
 
         if (idSesion == -1 || token == null) {
-            cerrarSesionLocal(); // Solo limpia preferencias y sale
+            cerrarSesionLocal();
             return;
         }
 

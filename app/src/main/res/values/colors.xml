@@ -13,4 +13,17 @@
     <color name="purple_200">#BB86FC</color>
     <color name="teal_200">#03DAC5</color>
     <color name="gray">#757575</color>
+
+    <color name="mes_color_1">#FFB300</color>
+    <color name="mes_color_2">#803E75</color>
+    <color name="mes_color_3">#FF6800</color>
+    <color name="mes_color_4">#A6BDD7</color>
+    <color name="mes_color_5">#C10020</color>
+    <color name="mes_color_6">#CEA262</color>
+    <color name="mes_color_7">#817066</color>
+    <color name="mes_color_8">#007D34</color>
+    <color name="mes_color_9">#F6768E</color>
+    <color name="mes_color_10">#00538A</color>
+    <color name="mes_color_11">#FF7A5C</color>
+    <color name="mes_color_12">#53377A</color>
 </resources>

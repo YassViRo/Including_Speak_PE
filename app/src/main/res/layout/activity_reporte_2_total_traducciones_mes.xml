@@ -76,6 +76,37 @@
             android:layout_height="320dp"
             android:layout_marginBottom="16dp"/>
 
+        <!-- Títulos columnas para la lista de meses -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingBottom="2dp"
+            android:paddingTop="4dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:background="#F2F2F2">
+
+            <TextView
+                android:id="@+id/lblMes"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:text="Mes"
+                android:textStyle="bold"
+                android:textColor="@color/black"
+                android:textSize="16sp"
+                android:layout_weight="1"/>
+
+            <TextView
+                android:id="@+id/lblCantidad"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Cantidad"
+                android:textStyle="bold"
+                android:textColor="@color/black"
+                android:textSize="16sp"/>
+        </LinearLayout>
+
         <!-- Lista de meses -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recyclerMeses"

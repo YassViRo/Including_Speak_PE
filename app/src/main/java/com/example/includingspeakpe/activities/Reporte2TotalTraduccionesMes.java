@@ -130,8 +130,22 @@ public class Reporte2TotalTraduccionesMes extends AppCompatActivity {
         }
 
 
-        PieDataSet dataSet = new PieDataSet(entries, "Traducciones por mes");
-        dataSet.setColors(new int[]{R.color.modern_blue, R.color.modern_green, R.color.blue, R.color.soft_green, R.color.purple_200, R.color.teal_200}, this);
+        PieDataSet dataSet = new PieDataSet(entries, "");
+        dataSet.setColors(new int[]{
+                R.color.mes_color_1,
+                R.color.mes_color_2,
+                R.color.mes_color_3,
+                R.color.mes_color_4,
+                R.color.mes_color_5,
+                R.color.mes_color_6,
+                R.color.mes_color_7,
+                R.color.mes_color_8,
+                R.color.mes_color_9,
+                R.color.mes_color_10,
+                R.color.mes_color_11,
+                R.color.mes_color_12
+        }, this);
+
         dataSet.setValueTextSize(14f);
 
         PieData pieData = new PieData(dataSet);

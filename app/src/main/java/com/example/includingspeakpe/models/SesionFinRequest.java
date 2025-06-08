@@ -3,9 +3,9 @@ package com.example.includingspeakpe.models;
 public class SesionFinRequest {
     private String fecha_fin;
     private String hora_fin;
-    private int valoracion;
+    private Integer valoracion;
 
-    public SesionFinRequest(String fecha_fin, String hora_fin, int valoracion) {
+    public SesionFinRequest(String fecha_fin, String hora_fin, Integer valoracion) {
         this.fecha_fin = fecha_fin;
         this.hora_fin = hora_fin;
         this.valoracion = valoracion;
@@ -31,7 +31,7 @@ public class SesionFinRequest {
         return valoracion;
     }
 
-    public void setValoracion(int valoracion) {
+    public void setValoracion(Integer valoracion) {
         this.valoracion = valoracion;
     }
 }
