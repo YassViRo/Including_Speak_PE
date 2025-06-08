@@ -11,6 +11,7 @@ import android.widget.Toast;
 import android.widget.VideoView;
 import android.widget.Button;
 import android.widget.TextView;
+import java.text.Normalizer;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -80,6 +81,11 @@ public class TraducirVozSenas extends AppCompatActivity {
         // (Ya no necesitas btn_atras arriba)
     }
 
+    public static String quitarTildes(String input) {
+        String normalized = Normalizer.normalize(input, Normalizer.Form.NFD);
+        return normalized.replaceAll("[\\p{InCombiningDiacriticalMarks}]", "");
+    }
+
     private void iniciarReconocimientoVoz() {
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
@@ -118,10 +124,11 @@ public class TraducirVozSenas extends AppCompatActivity {
                 StringBuilder fraseReconocida = new StringBuilder();
                 for (String palabra : palabras) {
                     if (!palabra.trim().isEmpty()) {
-                        String nombreArchivo = "CLASES/" + palabra + ".mp4";
+                        String palabraSinTilde = quitarTildes(palabra.trim());
+                        String nombreArchivo = "CLASES/" + palabraSinTilde + ".mp4";
                         try {
                             getAssets().open(nombreArchivo).close();
-                            videosPorReproducir.add(palabra.trim());
+                            videosPorReproducir.add(palabraSinTilde);
                             if (fraseReconocida.length() > 0) fraseReconocida.append(" ");
                             fraseReconocida.append(palabra.trim());
                         } catch (Exception ignored) { }
@@ -148,7 +155,11 @@ public class TraducirVozSenas extends AppCompatActivity {
     private void reproducirSiguienteEnCola() {
         if (videosPorReproducir.isEmpty()) {
             labelPalabraActual.setVisibility(View.GONE);
-            fraseText.setText("¡Traducción completada con éxito!");
+            if (fraseReconocidaCompleta.equals("No se encontraron señas.") || fraseReconocidaCompleta.trim().isEmpty()) {
+                fraseText.setText("Palabra/Frase no encontrada");
+            } else {
+                fraseText.setText("¡Traducción completada con éxito!");
+            }
             videoView.stopPlayback();
             videoView.setBackgroundColor(0xFF000000); // Fondo negro
             cardCancelar.setVisibility(View.GONE);    // Oculta cancelar
