@@ -22,6 +22,7 @@ import com.example.includingspeakpe.models.SesionesCompletasIncompletasResponse;
 import com.example.includingspeakpe.models.TraduccionRequest;
 import com.example.includingspeakpe.models.Usuario;
 import com.example.includingspeakpe.models.VerificarCodigoRequest;
+import com.example.includingspeakpe.models.VerificarCorreoRequest;
 
 import java.util.List;
 
@@ -45,6 +46,10 @@ public interface ApiService {
 
     @POST("/api_registro")
     Call<RegistroResponse> registro(@Body RegistroRequest registroRequest);
+
+    @POST("/api_verificar_correo")
+    Call<ApiResponse> verificarCorreo(@Body VerificarCorreoRequest request);
+
 
     @PUT("/api_actualizar_usuario/{id}")
     Call<ActualizarUsuarioResponse> actualizarUsuario(

@@ -185,6 +185,15 @@ public class IniciarSesionActivity extends AppCompatActivity {
 
             Log.d(TAG, "Datos de usuario guardados correctamente");
 
+            // Verificar si el usuario es administrador (tipo 'A')
+            if ("A".equals(loginResponse.getTipo_usuario())) {
+                // Si es administrador, no creamos una sesión
+                Log.d(TAG, "Usuario administrador, no se crea sesión.");
+                // Redirigir sin crear sesión
+                redirectBasedOnUserType(loginResponse.getTipo_usuario());
+                return;
+            }
+
             // === Crear sesión ===
             TimeZone tz = TimeZone.getTimeZone("America/Lima");
             SimpleDateFormat sdfFecha = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
