@@ -26,4 +26,9 @@
     <color name="mes_color_10">#00538A</color>
     <color name="mes_color_11">#FF7A5C</color>
     <color name="mes_color_12">#53377A</color>
+
+    <style name="SpinnerStyle">
+        <item name="android:textColor">#000000</item>  <!-- Color negro para el texto -->
+        <item name="android:textColorHint">#FF000000</item> <!-- Color rojo para el hint -->
+    </style>
 </resources>

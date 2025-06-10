@@ -204,27 +204,32 @@
             android:orientation="horizontal"
             android:layout_marginBottom="16dp">
 
-            <!-- Spinner Año -->
+            <!-- Spinner Año (más delgado) -->
             <Spinner
                 android:id="@+id/spnAnio"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1.5"
-                android:layout_marginEnd="8dp"/>
+                android:layout_weight="1"
+                android:textColor="#000000"
+                android:textColorHint="#FF000000"
+                android:layout_marginEnd="8dp" />
 
-            <!-- Spinner Mes -->
+            <!-- Spinner Mes (más grande) -->
             <Spinner
                 android:id="@+id/spnMes"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="8dp"/>
+                android:textColor="#000000"
+                android:textColorHint="#FF000000"
+                android:layout_weight="1.5"/>
 
-            <!-- Spinner Día -->
+            <!-- Spinner Día (sin cambios) -->
             <Spinner
                 android:id="@+id/spnDia"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:textColor="#000000"
+                android:textColorHint="#FF000000"
                 android:layout_weight="0.8"/>
         </LinearLayout>
 

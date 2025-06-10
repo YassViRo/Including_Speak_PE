@@ -1,6 +1,7 @@
 package com.example.includingspeakpe.activities;
 
 import android.content.Intent;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -242,10 +243,10 @@ public class RegistrarseActivity extends AppCompatActivity {
         mesAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spnMes.setAdapter(mesAdapter);
 
-        // Spinner de Año (1950-2100)
+        // Spinner de Año (1960-2012)
         spnAnio = findViewById(R.id.spnAnio);
         ArrayList<String> anos = new ArrayList<>();
-        for (int i = 1950; i <= 2100; i++) {
+        for (int i = 1960; i <= 2012; i++) {
             anos.add(String.valueOf(i));
         }
         anioAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, anos);
@@ -256,6 +257,9 @@ public class RegistrarseActivity extends AppCompatActivity {
         spnMes.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int position, long id) {
+                if (selectedItemView instanceof TextView) {
+                    ((TextView) selectedItemView).setTextColor(Color.BLACK);  // Forzar color negro
+                }
                 validarDias();
             }
 
@@ -266,7 +270,23 @@ public class RegistrarseActivity extends AppCompatActivity {
         spnAnio.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int position, long id) {
+                if (selectedItemView instanceof TextView) {
+                    ((TextView) selectedItemView).setTextColor(Color.BLACK);  // Forzar color negro
+                }
                 validarDias();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parentView) {}
+        });
+
+        // **Forzar color negro en el Spinner de Día**
+        spnDia.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int position, long id) {
+                if (selectedItemView instanceof TextView) {
+                    ((TextView) selectedItemView).setTextColor(Color.BLACK);  // Forzar color negro
+                }
             }
 
             @Override
@@ -309,12 +329,16 @@ public class RegistrarseActivity extends AppCompatActivity {
     }
 
     private void setupSpinner() {
+        // Crea el ArrayAdapter usando el archivo XML spinner_item_black para los ítems
         ArrayAdapter<CharSequence> adapter = ArrayAdapter.createFromResource(
                 this,
-                R.array.opciones_genero,
-                R.layout.spinner_item_black // <-- Aquí va tu layout personalizado
+                R.array.opciones_genero,  // El array de opciones de género
+                R.layout.spinner_item_black  // Layout personalizado para los ítems
         );
-        adapter.setDropDownViewResource(R.layout.spinner_item_black); // <-- Para el desplegable
+
+        // Usa un layout estándar para el desplegable, pero puedes cambiarlo si es necesario
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+
         spnGenero.setAdapter(adapter);
     }
 

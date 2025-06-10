@@ -25,24 +25,26 @@
         android:layout_height="0dp"
         android:orientation="vertical"
         android:padding="24dp"
+             android:gravity="center_horizontal"
         app:layout_constraintTop_toBottomOf="@id/ic_atras"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
         <!-- Título -->
-        <TextView
-            android:id="@+id/txtTitulo"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Traducciones realizadas por mes"
-            android:textSize="20sp"
-            android:textStyle="bold"
-            android:textColor="@color/blue"
-            android:layout_gravity="center"
-            android:layout_marginBottom="18dp"/>
 
         <!-- Filtro Año -->
+        <TextView
+            android:id="@+id/txtTitulo"
+                   android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="18dp"
+                    android:gravity="center"
+            android:text="Cantidad de traducciones mensuales"
+            android:textColor="@color/blue"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
         <LinearLayout
             android:id="@+id/layoutFiltroAnio"
             android:layout_width="match_parent"

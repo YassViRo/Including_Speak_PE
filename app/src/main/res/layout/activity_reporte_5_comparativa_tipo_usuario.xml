@@ -36,7 +36,7 @@
             android:id="@+id/txtTitulo"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Comparativa de uso por tipo de usuario"
+            android:text="Frecuencia de uso sordos vs. oyentes"
             android:textStyle="bold"
             android:textSize="20sp"
             android:textColor="@color/blue"
