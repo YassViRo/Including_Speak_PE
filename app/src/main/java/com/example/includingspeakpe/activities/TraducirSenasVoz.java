@@ -16,6 +16,7 @@ import android.graphics.YuvImage;
 import android.os.Bundle;
 import android.speech.tts.Voice;
 import android.util.Log;
+import android.util.Pair;
 import android.util.Size;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -77,6 +78,8 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 public class TraducirSenasVoz extends AppCompatActivity {
+
+    private static final float UMBRAL_MINIMO_CONFIANZA = 0.98f;
 
     private boolean isFrontCamera = false;
 
@@ -430,16 +433,16 @@ public class TraducirSenasVoz extends AppCompatActivity {
             ) {
                 try {
                     float[][][] inputSequence = createInputSequence();
-                    String detectedGesture = runGestureInference(inputSequence);
+                    Pair<String, Float> result = runGestureInference(inputSequence);
+                    String detectedGesture = result.first;
+                    float maxConfidence = result.second;
 
-                    // Solo hablar si es nuevo gesto y distinto del anterior
-                    if (!detectedGesture.equals(previousGesture)) {
-                        speak(detectedGesture); // Aquí hacemos TTS
+                    if (maxConfidence >= UMBRAL_MINIMO_CONFIANZA && !detectedGesture.equals(previousGesture)) {
+                        speak(detectedGesture);
                         previousGesture = detectedGesture;
 
                         registrarTraduccion("senas_a_voz", detectedGesture, detectedGesture);
 
-                        // Reset para que la barra/progreso y buffer vuelvan a empezar
                         framesBuffer.clear();
                         framesValidos = 0;
                         framesConsistentes = 0;
@@ -682,7 +685,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
         Log.e(TAG, "Hand detection error: " + error.getMessage());
     }
 
-    private String runGestureInference(float[][][] inputSequence) {
+    private Pair<String, Float> runGestureInference(float[][][] inputSequence) {
         float[][] output = new float[1][labels.size()];
         tfliteInterpreter.run(inputSequence, output);
 
@@ -694,9 +697,9 @@ public class TraducirSenasVoz extends AppCompatActivity {
                 maxIndex = i;
             }
         }
-
-        return labels.get(maxIndex);
+        return new Pair<>(labels.get(maxIndex), maxConfidence);
     }
+
 
 
     private void startCamera() {
