@@ -18,7 +18,9 @@ import android.speech.tts.Voice;
 import android.util.Log;
 import android.util.Pair;
 import android.util.Size;
-import android.widget.Button;
+import android.os.Bundle;
+import android.speech.tts.UtteranceProgressListener;
+import java.util.Set;
 import android.widget.ImageView;
 import android.widget.Toast;
 
@@ -62,9 +64,12 @@ import java.nio.channels.FileChannel;
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -78,8 +83,6 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 public class TraducirSenasVoz extends AppCompatActivity {
-
-    private static final float UMBRAL_MINIMO_CONFIANZA = 0.98f;
 
     private boolean isFrontCamera = false;
 
@@ -130,7 +133,9 @@ public class TraducirSenasVoz extends AppCompatActivity {
     private float[] ultimoInputVector = null; // Para comparar cambios
     private static final int MIN_FRAMES_VALIDOS = 20; // Ajusta según experiencia
     private static final int MIN_FRAMES_CONSISTENTES = 10; // Ajusta según experiencia
-    private static final float SIMILITUD_UMBRAL = 0.97f; // >=0.97 es muy parecido
+
+    private static final float UMBRAL_MINIMO_CONFIANZA = 0.90f; //0.8
+    private static final float SIMILITUD_UMBRAL = 0.92f;  //0.9
 
     private Deque<float[]> framesBuffer = new ArrayDeque<>();
 
@@ -192,17 +197,53 @@ public class TraducirSenasVoz extends AppCompatActivity {
         // Inicializa TTS
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
-                tts.setLanguage(new Locale("es", "ES"));
-                // Busca voz masculina
-                for (Voice voice : tts.getVoices()) {
-                    if (voice.getLocale().getLanguage().equals("es") &&
-                            voice.getName().toLowerCase().contains("male")) { // o "hombre"
-                        tts.setVoice(voice);
-                        break;
+                // Configurar idioma
+                int result = tts.setLanguage(new Locale("es", "ES"));
+
+                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    Log.e(TAG, "Idioma no soportado");
+                    // Intentar con español genérico
+                    tts.setLanguage(new Locale("es"));
+                }
+
+                // Buscar y configurar voz masculina
+                Set<Voice> voices = tts.getVoices();
+                if (voices != null) {
+                    for (Voice voice : voices) {
+                        if (voice.getLocale().getLanguage().equals("es")) {
+                            // Preferir voces que no sean de alta calidad (menos propensas a deletrear)
+                            if (!(voice.getQuality() == Voice.QUALITY_VERY_HIGH)) {
+                                tts.setVoice(voice);
+                                Log.d(TAG, "Voz seleccionada: " + voice.getName());
+                                break;
+                            }
+                        }
                     }
                 }
-                tts.setSpeechRate(0.95f);
-                tts.setPitch(0.92f);
+
+                // Configurar parámetros de velocidad y tono
+                tts.setSpeechRate(0.85f); // Más lento para mejor pronunciación
+                tts.setPitch(0.95f);
+
+                // Configurar parámetros adicionales para evitar deletreo
+                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                    @Override
+                    public void onStart(String utteranceId) {
+                        Log.d(TAG, "TTS iniciado: " + utteranceId);
+                    }
+
+                    @Override
+                    public void onDone(String utteranceId) {
+                        Log.d(TAG, "TTS completado: " + utteranceId);
+                    }
+
+                    @Override
+                    public void onError(String utteranceId) {
+                        Log.e(TAG, "Error en TTS: " + utteranceId);
+                    }
+                });
+            } else {
+                Log.e(TAG, "Error inicializando TTS");
             }
         });
 
@@ -219,6 +260,11 @@ public class TraducirSenasVoz extends AppCompatActivity {
             initializeTFLite();
         }
     }
+
+    private static final Set<String> palabrasDirectas = new HashSet<>(Arrays.asList(
+            "TELEFONO", "AHI"
+    ));
+
 
     private void initializeHandLandmarker() {
         try {
@@ -437,20 +483,20 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     String detectedGesture = result.first;
                     float maxConfidence = result.second;
 
-                    if (maxConfidence >= UMBRAL_MINIMO_CONFIANZA && !detectedGesture.equals(previousGesture)) {
-                        speak(detectedGesture);
-                        previousGesture = detectedGesture;
+                    if (maxConfidence >= UMBRAL_MINIMO_CONFIANZA) {
+                        if (!detectedGesture.equals(previousGesture)) {
+                            speak(detectedGesture);
+                            previousGesture = detectedGesture;
+                            registrarTraduccion("senas_a_voz", detectedGesture, detectedGesture);
+                            framesBuffer.clear();
+                            framesValidos = 0;
+                            framesConsistentes = 0;
+                            ultimoInputVector = null;
+                        }
 
-                        registrarTraduccion("senas_a_voz", detectedGesture, detectedGesture);
-
-                        framesBuffer.clear();
-                        framesValidos = 0;
-                        framesConsistentes = 0;
-                        ultimoInputVector = null;
+                        lastGesture = detectedGesture;
+                        lastGestureTime = currentTime;
                     }
-
-                    lastGesture = detectedGesture;
-                    lastGestureTime = currentTime;
                 } catch (Exception e) {
                     Log.e(TAG, "Error durante la inferencia de gestos", e);
                 }
@@ -515,7 +561,38 @@ public class TraducirSenasVoz extends AppCompatActivity {
     private void speak(String text) {
         if (tts != null) {
             tts.stop(); // Opcional: para no superponer audios
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, null);
+
+            // Convertir a minúsculas y procesar el texto
+            String processedText = preprocessTextForTTS(text);
+
+            // Usar Bundle para parámetros adicionales
+            Bundle params = new Bundle();
+            params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "gesture_" + System.currentTimeMillis());
+
+            tts.speak(processedText, TextToSpeech.QUEUE_FLUSH, params, null);
+        }
+    }
+
+    private String preprocessTextForTTS(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+
+        // Convertir a minúsculas
+        String processed = text.toLowerCase();
+
+        switch (processed) {
+            case "telefono":
+                return "teléfono";
+            case "ahi":
+                return "ahí";
+            default:
+                // Para palabras no reconocidas, agregar puntos para forzar pronunciación de palabra
+                if (processed.length() > 3 && processed.equals(processed.toUpperCase())) {
+                    // Si viene en mayúsculas, es probable que se deletree
+                    return processed.toLowerCase().replaceAll("(.)", "$1. ").trim();
+                }
+                return processed;
         }
     }
 
@@ -697,7 +774,13 @@ public class TraducirSenasVoz extends AppCompatActivity {
                 maxIndex = i;
             }
         }
-        return new Pair<>(labels.get(maxIndex), maxConfidence);
+        String detectedLabel = labels.get(maxIndex);
+        if (palabrasDirectas.contains(detectedLabel)) {
+            return new Pair<>(detectedLabel, maxConfidence);
+        } else {
+            // aquí podrías tener un manejo distinto si deseas, por ahora es directo
+            return new Pair<>(detectedLabel, maxConfidence);
+        }
     }
 
 
@@ -774,6 +857,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
         }
 
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+
     }
 
 
