@@ -139,6 +139,12 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
     private Deque<float[]> framesBuffer = new ArrayDeque<>();
 
+    private static final long MAX_PROCESSING_TIME_MS = 5000; // 5 segundos
+    private long gestureStartTime = System.currentTimeMillis();
+
+    private static final int GESTURE_HISTORY_SIZE = 3;
+    private final Deque<String> gestureHistory = new ArrayDeque<>();
+
     private String lastGesture = "";
     private long lastGestureTime = 0;
     private static final long GESTURE_DISPLAY_DURATION_MS = 2000;
@@ -240,6 +246,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     @Override
                     public void onError(String utteranceId) {
                         Log.e(TAG, "Error en TTS: " + utteranceId);
+                        runOnUiThread(() -> Toast.makeText(TraducirSenasVoz.this, "Error en TTS", Toast.LENGTH_SHORT).show());
                     }
                 });
             } else {
@@ -450,6 +457,15 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
             // --- CONTROL DE FRAMES VÁLIDOS Y CONSISTENTES ---
             boolean hayManos = (latestHandResult != null && !latestHandResult.landmarks().isEmpty());
+
+            if (!hayManos && (System.currentTimeMillis() - gestureStartTime) > MAX_PROCESSING_TIME_MS) {
+                framesBuffer.clear();
+                framesValidos = 0;
+                framesConsistentes = 0;
+                ultimoInputVector = null;
+                gestureStartTime = System.currentTimeMillis();
+            }
+
             if (hayManos) {
                 framesValidos++;
                 // Si es el primer frame o el gesto es muy similar al anterior, cuenta como consistente
@@ -483,7 +499,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     String detectedGesture = result.first;
                     float maxConfidence = result.second;
 
-                    if (maxConfidence >= UMBRAL_MINIMO_CONFIANZA) {
+                    if (maxConfidence >= UMBRAL_MINIMO_CONFIANZA && isConsistentGesture(detectedGesture)) {
                         if (!detectedGesture.equals(previousGesture)) {
                             speak(detectedGesture);
                             previousGesture = detectedGesture;
@@ -538,40 +554,42 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
             // Mostrar último gesto mientras no expire el tiempo
             if (currentTime - lastGestureTime < GESTURE_DISPLAY_DURATION_MS && !lastGesture.isEmpty()) {
-
+                Paint backgroundPaint = new Paint();
+                backgroundPaint.setColor(Color.argb(150, 0, 0, 0));
+                canvas.drawRect(20, 20, bufferedBitmap.getWidth() - 20, 100, backgroundPaint);
 
                 Paint textPaint = new Paint();
                 textPaint.setColor(Color.YELLOW);
-                textPaint.setTextSize(40f);
-                canvas.drawText(lastGesture, 30, 50, textPaint);
-
-                // Mostrar traducción debajo (puedes ajustar texto aquí)
-                Paint translationPaint = new Paint();
-                translationPaint.setColor(Color.WHITE);
-                translationPaint.setTextSize(32f);
-                String translation = "Traducción: " + lastGesture; // Puedes personalizar el formato
-                canvas.drawText(translation, 30, 90, translationPaint);
+                textPaint.setTextSize(44f);
+                textPaint.setFakeBoldText(true);
+                canvas.drawText(lastGesture, 30, 70, textPaint);
             }
 
             runOnUiThread(() -> overlayImageView.setImageBitmap(bufferedBitmap));
         }
     }
 
+    private boolean isConsistentGesture(String gesture) {
+        if (gestureHistory.size() >= GESTURE_HISTORY_SIZE) {
+            gestureHistory.pollFirst();
+        }
+        gestureHistory.addLast(gesture);
+
+        return gestureHistory.stream().allMatch(g -> g.equals(gesture));
+    }
+
     // Metodo para hablar
     private void speak(String text) {
-        if (tts != null) {
-            tts.stop(); // Opcional: para no superponer audios
-
-            // Convertir a minúsculas y procesar el texto
+        if (tts != null && text != null && text.length() > 1) {  // evita texto de un solo caracter
+            tts.stop();
             String processedText = preprocessTextForTTS(text);
-
-            // Usar Bundle para parámetros adicionales
             Bundle params = new Bundle();
             params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "gesture_" + System.currentTimeMillis());
 
             tts.speak(processedText, TextToSpeech.QUEUE_FLUSH, params, null);
         }
     }
+
 
     private String preprocessTextForTTS(String text) {
         if (text == null || text.isEmpty()) {
