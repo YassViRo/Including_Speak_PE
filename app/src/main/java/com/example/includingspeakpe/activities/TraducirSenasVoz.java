@@ -73,6 +73,7 @@ import java.util.TimeZone;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 
 import java.util.Locale;
 import android.speech.tts.TextToSpeech;
@@ -84,81 +85,93 @@ import retrofit2.Response;
 public class TraducirSenasVoz extends AppCompatActivity {
 
     // === Parámetros de cámara y procesamiento general ===
-    private boolean isFrontCamera = false; // Cámara frontal o trasera
-    private CameraSelector cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA; // Selector de cámara
-    private static final int CAMERA_PERMISSION_CODE = 1001; // Código de permiso de cámara
-    private static final String TAG = "HandDetectionActivity"; // Tag de logs
-    private static final int TARGET_WIDTH = 640;  // Ancho de la imagen objetivo
-    private static final int TARGET_HEIGHT = 480; // Alto de la imagen objetivo
+    private boolean isFrontCamera = false;
+    private CameraSelector cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA;
+    private static final int CAMERA_PERMISSION_CODE = 1001;
+    private static final String TAG = "HandDetectionActivity";
+    private static final int TARGET_WIDTH = 640;
+    private static final int TARGET_HEIGHT = 480;
 
     // === Detección de landmarks ===
-    private HandLandmarker handLandmarker; // Detector de manos
-    private FaceLandmarker faceLandmarker; // Detector de rostro
+    private HandLandmarker handLandmarker;
+    private FaceLandmarker faceLandmarker;
 
-    private volatile HandLandmarkerResult latestHandResult; // Resultado actual de manos
-    private volatile FaceLandmarkerResult latestFaceResult; // Resultado actual de cara
+    private volatile HandLandmarkerResult latestHandResult;
+    private volatile FaceLandmarkerResult latestFaceResult;
 
     // === Variables de procesamiento de frames ===
-    private boolean isProcessing = false; // Control de procesamiento concurrente
-    private Bitmap latestBitmap; // Último frame de la cámara
-    private Bitmap bufferedBitmap; // Frame para overlay
-    private final Object bitmapLock = new Object(); // Lock de concurrencia para el bitmap
+    private volatile boolean isProcessing = false;
+    private Bitmap latestBitmap;
+    private Bitmap overlayBitmap;
+    private Canvas overlayCanvas;
+    private final Object bitmapLock = new Object();
 
-    // === Ejecutor de la cámara ===
-    private ExecutorService cameraExecutor; // Executor de hilos para la cámara
+    // === Control de rendimiento ===
+    private final AtomicLong lastOverlayUpdate = new AtomicLong(0);
+    private static final long OVERLAY_UPDATE_INTERVAL_MS = 33; // ~30 FPS para overlay
+    private volatile boolean needsOverlayUpdate = false;
+
+    // === Ejecutores optimizados ===
+    private ExecutorService cameraExecutor;
+    private ExecutorService overlayExecutor;
 
     // === Vistas UI ===
-    private ImageView overlayImageView; // Imagen de overlay para dibujar landmarks
-    private PreviewView previewView; // Vista de la cámara
+    private ImageView overlayImageView;
+    private PreviewView previewView;
 
-    // === Dibujo de landmarks ===
-    private final Paint landmarkPaint; // Puntos
-    private final Paint connectionPaint; // Conexiones entre puntos
+    // === Dibujo de landmarks optimizado ===
+    private final Paint landmarkPaint;
+    private final Paint connectionPaint;
+    private final Paint eyePaint;
+    private final Paint backgroundPaint;
+    private final Paint textPaint;
+    private final Paint progressBarPaint;
+    private final Paint progressTextPaint;
 
     // === Modelo TensorFlow Lite ===
-    private Interpreter tfliteInterpreter; // Modelo TFLite
-    private List<String> labels; // Etiquetas de salida del modelo
+    private Interpreter tfliteInterpreter;
+    private List<String> labels;
 
-    // === Parámetros del modelo (estructura de entrada) ===
-    private static final int MAX_FRAMES = 60; // Frames secuenciales para el modelo
-    private static final int NUM_HANDS = 2; // Máx. cantidad de manos
-    private static final int NUM_LANDMARKS = 21; // Puntos por mano
-    private static final int LANDMARK_DIMS = 3; // Dimensiones (x,y,z)
-    private static final int NUM_EYE_POINTS = 32; // Puntos por ojo
-    private static final int NUM_IMPORTANT_HAND_POINTS = 5; // Puntas de los dedos
-    private static final int EYE_FEATURES = 4; // No usado realmente (puede eliminarse)
-    private static final int FEATURE_LENGTH = 550; // Longitud total del vector de entrada
+    // === Parámetros del modelo ===
+    private static final int MAX_FRAMES = 60;
+    private static final int NUM_HANDS = 2;
+    private static final int NUM_LANDMARKS = 21;
+    private static final int LANDMARK_DIMS = 3;
+    private static final int NUM_EYE_POINTS = 32;
+    private static final int NUM_IMPORTANT_HAND_POINTS = 5;
+    private static final int EYE_FEATURES = 4;
+    private static final int FEATURE_LENGTH = 550;
 
     // === Variables de control de gestos ===
-    private TextToSpeech tts; // Síntesis de voz
-    private String previousGesture = ""; // Último gesto detectado
+    private TextToSpeech tts;
+    private String previousGesture = "";
 
-    private int framesValidos = 0; // Frames válidos (con manos)
-    private int framesConsistentes = 0; // Frames consistentes (gesto estable)
-    private float[] ultimoInputVector = null; // Último vector de entrada (para comparar)
+    private volatile int framesValidos = 0;
+    private volatile int framesConsistentes = 0;
+    private volatile float[] ultimoInputVector = null;
 
-    private static final int MIN_FRAMES_VALIDOS = 12; // Mínimos frames válidos
-    private static final int MIN_FRAMES_CONSISTENTES = 6; // Mínimos frames consistentes
+    private static final int MIN_FRAMES_VALIDOS = 12;
+    private static final int MIN_FRAMES_CONSISTENTES = 6;
 
-    private static final float UMBRAL_MINIMO_CONFIANZA = 0.85f; // Umbral de confianza del modelo
-    private static final float SIMILITUD_UMBRAL = 0.85f; // Umbral de similitud entre frames
+    private static final float UMBRAL_MINIMO_CONFIANZA = 0.85f;
+    private static final float SIMILITUD_UMBRAL = 0.85f;
 
-    private Deque<float[]> framesBuffer = new ArrayDeque<>(); // Buffer circular de frames
+    private final Deque<float[]> framesBuffer = new ArrayDeque<>();
 
-    private static final long MAX_PROCESSING_TIME_MS = 5000; // Tiempo máx. de espera sin manos (5s)
-    private long gestureStartTime = System.currentTimeMillis(); // Inicio del tiempo del gesto
+    private static final long MAX_PROCESSING_TIME_MS = 5000;
+    private volatile long gestureStartTime = System.currentTimeMillis();
 
-    private static final int GESTURE_HISTORY_SIZE = 3; // Tamaño de historial de gestos para consistencia
+    private static final int GESTURE_HISTORY_SIZE = 3;
     private final Deque<String> gestureHistory = new ArrayDeque<>();
 
-    private String lastGesture = ""; // Último gesto mostrado
-    private long lastGestureTime = 0; // Tiempo de último gesto mostrado
-    private static final long GESTURE_DISPLAY_DURATION_MS = 2000; // Tiempo de visualización (2s)
+    private volatile String lastGesture = "";
+    private volatile long lastGestureTime = 0;
+    private static final long GESTURE_DISPLAY_DURATION_MS = 2000;
 
-    // === Índices de puntos específicos de rostro y manos ===
-    private static final int[] INDICES_PUNTOS_OJO_IZQ = {33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246}; // Ojo izquierdo
-    private static final int[] INDICES_PUNTOS_OJO_DER = {362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398}; // Ojo derecho
-    private static final int[] PUNTOS_MANO_IMPORTANTES = {4, 8, 12, 16, 20}; // Puntas de dedos
+    // === Índices de puntos específicos ===
+    private static final int[] INDICES_PUNTOS_OJO_IZQ = {33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246};
+    private static final int[] INDICES_PUNTOS_OJO_DER = {362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398};
+    private static final int[] PUNTOS_MANO_IMPORTANTES = {4, 8, 12, 16, 20};
 
     private static final int[][] HAND_CONNECTIONS = {
             {0, 1}, {1, 2}, {2, 3}, {3, 4},
@@ -169,21 +182,43 @@ public class TraducirSenasVoz extends AppCompatActivity {
             {0, 17},
     };
 
+    private static final Set<String> palabrasDirectas = new HashSet<>(Arrays.asList(
+            "TELEFONO", "AHI"
+    ));
+
     public TraducirSenasVoz() {
-        landmarkPaint = new Paint();
+        // Inicializar paints una sola vez para mejor rendimiento
+        landmarkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         landmarkPaint.setColor(Color.RED);
         landmarkPaint.setStyle(Paint.Style.FILL);
-        landmarkPaint.setStrokeWidth(8f);
+        landmarkPaint.setStrokeWidth(6f); // Reducido para mejor rendimiento
 
-        connectionPaint = new Paint();
+        connectionPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         connectionPaint.setColor(Color.GREEN);
         connectionPaint.setStyle(Paint.Style.STROKE);
-        connectionPaint.setStrokeWidth(4f);
+        connectionPaint.setStrokeWidth(3f); // Reducido para mejor rendimiento
+
+        eyePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        eyePaint.setColor(Color.BLUE);
+        eyePaint.setStyle(Paint.Style.FILL);
+        eyePaint.setStrokeWidth(6f);
+
+        backgroundPaint = new Paint();
+        backgroundPaint.setColor(Color.argb(150, 0, 0, 0));
+
+        textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        textPaint.setColor(Color.YELLOW);
+        textPaint.setTextSize(44f);
+        textPaint.setFakeBoldText(true);
+
+        progressBarPaint = new Paint();
+        progressTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        progressTextPaint.setColor(Color.WHITE);
+        progressTextPaint.setTextSize(28f);
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_traducir_senas_voz);
 
@@ -191,7 +226,6 @@ public class TraducirSenasVoz extends AppCompatActivity {
         previewView = findViewById(R.id.preview_view);
 
         findViewById(R.id.card_microfono).setOnClickListener(v -> {
-            // Alternar entre cámara frontal y trasera
             isFrontCamera = !isFrontCamera;
             cameraSelector = isFrontCamera
                     ? CameraSelector.DEFAULT_FRONT_CAMERA
@@ -199,76 +233,16 @@ public class TraducirSenasVoz extends AppCompatActivity {
             startCamera();
         });
 
-        // NUEVO: botón CardView gris para regresar
-        findViewById(R.id.card_regresar).setOnClickListener(v -> {
-            finish();
-        });
+        findViewById(R.id.card_regresar).setOnClickListener(v -> finish());
 
         ImageView btnAtras = findViewById(R.id.btn_atras);
         btnAtras.setOnClickListener(v -> finish());
 
-        // Inicializa TTS
-        tts = new TextToSpeech(this, status -> {
-            if (status == TextToSpeech.SUCCESS) {
-                // Configurar idioma
-                int result = tts.setLanguage(new Locale("es", "ES"));
+        initializeTTS();
 
-                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    Log.e(TAG, "Idioma no soportado");
-                    // Intentar con español genérico
-                    tts.setLanguage(new Locale("es"));
-                }
-
-                // Buscar y configurar voz masculina
-                Set<Voice> voices = tts.getVoices();
-                if (voices != null) {
-                    for (Voice voice : voices) {
-                        if (voice.getLocale().getLanguage().equals("es")) {
-                            // Preferir voces que no sean de alta calidad (menos propensas a deletrear)
-                            if (!(voice.getQuality() == Voice.QUALITY_VERY_HIGH)) {
-                                tts.setVoice(voice);
-                                Log.d(TAG, "Voz seleccionada: " + voice.getName());
-                                break;
-                            }
-                        }
-                    }
-                }
-
-                // Configurar parámetros de velocidad y tono
-                tts.setSpeechRate(0.85f); // Más lento para mejor pronunciación
-                tts.setPitch(0.95f);
-
-                // Configurar parámetros adicionales para evitar deletreo
-                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                    @Override
-                    public void onStart(String utteranceId) {
-                        Log.d(TAG, "TTS iniciado: " + utteranceId);
-                    }
-
-                    @Override
-                    public void onDone(String utteranceId) {
-                        Log.d(TAG, "TTS completado: " + utteranceId);
-                        runOnUiThread(() -> {
-                            framesBuffer.clear();
-                            framesValidos = 0;
-                            framesConsistentes = 0;
-                            ultimoInputVector = null;
-                            gestureHistory.clear();
-                        });
-                    }
-
-                    @Override
-                    public void onError(String utteranceId) {
-                        Log.e(TAG, "Error en TTS: " + utteranceId);
-                        runOnUiThread(() -> Toast.makeText(TraducirSenasVoz.this, "Error en TTS", Toast.LENGTH_SHORT).show());
-                    }
-                });
-            } else {
-                Log.e(TAG, "Error inicializando TTS");
-            }
-        });
-
+        // Usar ejecutores optimizados
         cameraExecutor = Executors.newSingleThreadExecutor();
+        overlayExecutor = Executors.newSingleThreadExecutor();
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -282,10 +256,67 @@ public class TraducirSenasVoz extends AppCompatActivity {
         }
     }
 
-    private static final Set<String> palabrasDirectas = new HashSet<>(Arrays.asList(
-            "TELEFONO", "AHI"
-    ));
+    private void initializeTTS() {
+        tts = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) {
+                int result = tts.setLanguage(new Locale("es", "ES"));
 
+                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    Log.e(TAG, "Idioma no soportado");
+                    tts.setLanguage(new Locale("es"));
+                }
+
+                Set<Voice> voices = tts.getVoices();
+                if (voices != null) {
+                    for (Voice voice : voices) {
+                        if (voice.getLocale().getLanguage().equals("es")) {
+                            if (!(voice.getQuality() == Voice.QUALITY_VERY_HIGH)) {
+                                tts.setVoice(voice);
+                                Log.d(TAG, "Voz seleccionada: " + voice.getName());
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                tts.setSpeechRate(0.85f);
+                tts.setPitch(0.95f);
+
+                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                    @Override
+                    public void onStart(String utteranceId) {
+                        Log.d(TAG, "TTS iniciado: " + utteranceId);
+                    }
+
+                    @Override
+                    public void onDone(String utteranceId) {
+                        Log.d(TAG, "TTS completado: " + utteranceId);
+                        runOnUiThread(() -> resetGestureState());
+                    }
+
+                    @Override
+                    public void onError(String utteranceId) {
+                        Log.e(TAG, "Error en TTS: " + utteranceId);
+                        runOnUiThread(() -> Toast.makeText(TraducirSenasVoz.this, "Error en TTS", Toast.LENGTH_SHORT).show());
+                    }
+                });
+            } else {
+                Log.e(TAG, "Error inicializando TTS");
+            }
+        });
+    }
+
+    private void resetGestureState() {
+        synchronized (framesBuffer) {
+            framesBuffer.clear();
+        }
+        framesValidos = 0;
+        framesConsistentes = 0;
+        ultimoInputVector = null;
+        synchronized (gestureHistory) {
+            gestureHistory.clear();
+        }
+    }
 
     private void initializeHandLandmarker() {
         try {
@@ -307,19 +338,6 @@ public class TraducirSenasVoz extends AppCompatActivity {
             Toast.makeText(this, "Error initializing hand detection", Toast.LENGTH_SHORT).show();
         }
     }
-
-    private float calcularSimilitud(float[] a, float[] b) {
-        if (a == null || b == null || a.length != b.length) return 0f;
-        float suma = 0f, sumaA = 0f, sumaB = 0f;
-        for (int i = 0; i < a.length; i++) {
-            suma += a[i] * b[i];
-            sumaA += a[i] * a[i];
-            sumaB += b[i] * b[i];
-        }
-        if (sumaA == 0 || sumaB == 0) return 0f;
-        return suma / (float) (Math.sqrt(sumaA) * Math.sqrt(sumaB)); // Cosine similarity
-    }
-
 
     private void initializeFaceLandmarker() {
         try {
@@ -347,6 +365,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
             Log.d(TAG, "Cargando modelo TFLite...");
             Interpreter.Options options = new Interpreter.Options();
             options.setUseNNAPI(false);
+            options.setNumThreads(2); // Optimización para mejor rendimiento
 
             tfliteInterpreter = new Interpreter(loadModelFile("modelo_gestos_with_full_features.tflite"), options);
             Log.d(TAG, "Modelo TFLite cargado correctamente");
@@ -359,28 +378,6 @@ public class TraducirSenasVoz extends AppCompatActivity {
             Log.e(TAG, "Unexpected error initializing TFLite", e);
         }
     }
-
-    private float[][][] createInputSequence() {
-        float[][][] inputSequence = new float[1][MAX_FRAMES][FEATURE_LENGTH];
-        List<float[]> bufferList = new ArrayList<>(framesBuffer);
-
-        for (int i = 0; i < MAX_FRAMES; i++) {
-            float[] frameData;
-            if (i < bufferList.size()) {
-                frameData = bufferList.get(i);
-                if (frameData.length < FEATURE_LENGTH) {
-                    float[] tmp = new float[FEATURE_LENGTH];
-                    System.arraycopy(frameData, 0, tmp, 0, frameData.length);
-                    frameData = tmp;
-                }
-            } else {
-                frameData = new float[FEATURE_LENGTH];
-            }
-            inputSequence[0][i] = frameData;
-        }
-        return inputSequence;
-    }
-
 
     private MappedByteBuffer loadModelFile(String modelName) throws IOException {
         AssetFileDescriptor fileDescriptor = getAssets().openFd(modelName);
@@ -404,195 +401,261 @@ public class TraducirSenasVoz extends AppCompatActivity {
     }
 
     private void updateOverlayBitmap() {
+        long currentTime = System.currentTimeMillis();
+
+        // Control de frecuencia de actualización del overlay
+        if (currentTime - lastOverlayUpdate.get() < OVERLAY_UPDATE_INTERVAL_MS && !needsOverlayUpdate) {
+            return;
+        }
+
         if (latestBitmap == null) return;
 
-        synchronized (bitmapLock) {
-            if (bufferedBitmap == null) {
-                bufferedBitmap = latestBitmap.copy(Bitmap.Config.ARGB_8888, true);
-            } else {
-                Canvas clearCanvas = new Canvas(bufferedBitmap);
-                clearCanvas.drawBitmap(latestBitmap, 0, 0, null);
-            }
-
-            Canvas canvas = new Canvas(bufferedBitmap);
-
-            // ... (dibujar landmarks de mano y cara como ya tienes)
-
-            if (latestHandResult != null && !latestHandResult.landmarks().isEmpty()) {
-                for (List<NormalizedLandmark> landmarks : latestHandResult.landmarks()) {
-                    // Dibuja conexiones
-                    for (int[] connection : HAND_CONNECTIONS) {
-                        NormalizedLandmark start = landmarks.get(connection[0]);
-                        NormalizedLandmark end = landmarks.get(connection[1]);
-                        canvas.drawLine(
-                                start.x() * bufferedBitmap.getWidth(),
-                                start.y() * bufferedBitmap.getHeight(),
-                                end.x() * bufferedBitmap.getWidth(),
-                                end.y() * bufferedBitmap.getHeight(),
-                                connectionPaint
-                        );
-                    }
-                    // Dibuja puntos
-                    for (NormalizedLandmark landmark : landmarks) {
-                        canvas.drawCircle(
-                                landmark.x() * bufferedBitmap.getWidth(),
-                                landmark.y() * bufferedBitmap.getHeight(),
-                                8f, landmarkPaint
-                        );
-                    }
-                }
-            }
-
-            if (latestFaceResult != null && !latestFaceResult.faceLandmarks().isEmpty()) {
-                Paint eyePaint = new Paint();
-                eyePaint.setColor(Color.BLUE);
-                eyePaint.setStyle(Paint.Style.FILL);
-                eyePaint.setStrokeWidth(8f);
-
-                List<NormalizedLandmark> faceLandmarks = latestFaceResult.faceLandmarks().get(0);
-                if (faceLandmarks.size() > 473) {
-                    NormalizedLandmark leftEye = faceLandmarks.get(468);
-                    NormalizedLandmark rightEye = faceLandmarks.get(473);
-
-                    canvas.drawCircle(
-                            leftEye.x() * bufferedBitmap.getWidth(),
-                            leftEye.y() * bufferedBitmap.getHeight(),
-                            10f, eyePaint
-                    );
-                    canvas.drawCircle(
-                            rightEye.x() * bufferedBitmap.getWidth(),
-                            rightEye.y() * bufferedBitmap.getHeight(),
-                            10f, eyePaint
-                    );
-                }
-            }
-
-            float[] inputVector = createInputVector(latestHandResult, latestFaceResult);
-
-            // --- CONTROL DE FRAMES VÁLIDOS Y CONSISTENTES ---
-            boolean hayManos = (latestHandResult != null && !latestHandResult.landmarks().isEmpty());
-
-            if (!hayManos && (System.currentTimeMillis() - gestureStartTime) > MAX_PROCESSING_TIME_MS) {
-                framesBuffer.clear();
-                framesValidos = 0;
-                framesConsistentes = 0;
-                ultimoInputVector = null;
-                gestureStartTime = System.currentTimeMillis();
-            }
-
-            if (hayManos) {
-                framesValidos++;
-                // Si es el primer frame o el gesto es muy similar al anterior, cuenta como consistente
-                if (ultimoInputVector != null && calcularSimilitud(ultimoInputVector, inputVector) > SIMILITUD_UMBRAL) {
-                    framesConsistentes++;
-                } else {
-                    framesConsistentes = 1; // Reinicia consistencia si el gesto cambia mucho
-                }
-                ultimoInputVector = inputVector.clone();
-            } else {
-                framesValidos = Math.max(0, framesValidos - 2); // Penaliza frames sin manos
-                framesConsistentes = 0;
-                ultimoInputVector = null;
-            }
-
-            if (framesBuffer.size() == MAX_FRAMES) {
-                framesBuffer.pollFirst(); // Eliminar el frame más antiguo
-            }
-            framesBuffer.addLast(inputVector);
-
-            long currentTime = System.currentTimeMillis();
-
-            if (
-                    framesBuffer.size() == MAX_FRAMES &&
-                            framesValidos >= MIN_FRAMES_VALIDOS &&
-                            framesConsistentes >= MIN_FRAMES_CONSISTENTES
-            ) {
-                if (!tts.isSpeaking()) {
-                    try {
-                        float[][][] inputSequence = createInputSequence();
-                        Pair<String, Float> result = runGestureInference(inputSequence);
-                        String detectedGesture = result.first;
-                        float maxConfidence = result.second;
-
-                        if (maxConfidence >= UMBRAL_MINIMO_CONFIANZA && isConsistentGesture(detectedGesture)) {
-                            if (!detectedGesture.equals(previousGesture)) {
-                                speak(detectedGesture);
-                                previousGesture = detectedGesture;
-                                registrarTraduccion("senas_a_voz", detectedGesture, detectedGesture);
-                            }
-
-                            lastGesture = detectedGesture;
-                            lastGestureTime = currentTime;
+        overlayExecutor.execute(() -> {
+            synchronized (bitmapLock) {
+                try {
+                    // Inicializar bitmap de overlay si es necesario
+                    if (overlayBitmap == null || overlayBitmap.getWidth() != latestBitmap.getWidth()
+                            || overlayBitmap.getHeight() != latestBitmap.getHeight()) {
+                        if (overlayBitmap != null && !overlayBitmap.isRecycled()) {
+                            overlayBitmap.recycle();
                         }
-                    } catch (Exception e) {
-                        Log.e(TAG, "Error durante la inferencia de gestos", e);
+                        overlayBitmap = Bitmap.createBitmap(
+                                latestBitmap.getWidth(),
+                                latestBitmap.getHeight(),
+                                Bitmap.Config.ARGB_8888
+                        );
+                        overlayCanvas = new Canvas(overlayBitmap);
                     }
+
+                    // Limpiar canvas
+                    overlayCanvas.drawBitmap(latestBitmap, 0, 0, null);
+
+                    // Dibujar landmarks de mano de forma optimizada
+                    drawHandLandmarks(overlayCanvas);
+
+                    // Dibujar landmarks de cara de forma optimizada
+                    drawFaceLandmarks(overlayCanvas);
+
+                    // Procesar gesto
+                    processGesture(overlayCanvas, currentTime);
+
+                    // Actualizar UI en el hilo principal
+                    runOnUiThread(() -> overlayImageView.setImageBitmap(overlayBitmap));
+
+                    lastOverlayUpdate.set(currentTime);
+                    needsOverlayUpdate = false;
+
+                } catch (Exception e) {
+                    Log.e(TAG, "Error updating overlay: ", e);
                 }
             }
+        });
+    }
 
-            // === BARRA DE PROGRESO: mostrar solo mientras no se cumple la condición de predicción ===
-            if (
-                    framesBuffer.size() < MAX_FRAMES ||
-                            framesValidos < MIN_FRAMES_VALIDOS ||
-                            framesConsistentes < MIN_FRAMES_CONSISTENTES
-            ) {
-                float p1 = Math.min(1f, framesBuffer.size() / (float)MAX_FRAMES);
-                float p2 = Math.min(1f, framesValidos / (float)MIN_FRAMES_VALIDOS);
-                float p3 = Math.min(1f, framesConsistentes / (float)MIN_FRAMES_CONSISTENTES);
-                float progreso = (p1 + p2 + p3) / 3f;
-                int barraWidth = (int)(bufferedBitmap.getWidth() * 0.5f);
-                int barraHeight = 20;
-                int barraX = 30;
-                int barraY = 130;
+    private void drawHandLandmarks(Canvas canvas) {
+        HandLandmarkerResult handResult = latestHandResult;
+        if (handResult != null && !handResult.landmarks().isEmpty()) {
+            for (List<NormalizedLandmark> landmarks : handResult.landmarks()) {
+                // Dibujar conexiones de forma optimizada
+                for (int[] connection : HAND_CONNECTIONS) {
+                    NormalizedLandmark start = landmarks.get(connection[0]);
+                    NormalizedLandmark end = landmarks.get(connection[1]);
+                    canvas.drawLine(
+                            start.x() * canvas.getWidth(),
+                            start.y() * canvas.getHeight(),
+                            end.x() * canvas.getWidth(),
+                            end.y() * canvas.getHeight(),
+                            connectionPaint
+                    );
+                }
 
-                // Barra base
-                Paint barraFondo = new Paint();
-                barraFondo.setColor(Color.DKGRAY);
-                canvas.drawRect(barraX, barraY, barraX + barraWidth, barraY + barraHeight, barraFondo);
+                // Dibujar solo puntos importantes para mejor rendimiento
+                for (int i : PUNTOS_MANO_IMPORTANTES) {
+                    NormalizedLandmark landmark = landmarks.get(i);
+                    canvas.drawCircle(
+                            landmark.x() * canvas.getWidth(),
+                            landmark.y() * canvas.getHeight(),
+                            6f, landmarkPaint
+                    );
+                }
+            }
+        }
+    }
 
-                // Barra progreso
-                Paint barraProgreso = new Paint();
-                barraProgreso.setColor(Color.CYAN);
-                canvas.drawRect(barraX, barraY, barraX + (int)(barraWidth * progreso), barraY + barraHeight, barraProgreso);
+    private void drawFaceLandmarks(Canvas canvas) {
+        FaceLandmarkerResult faceResult = latestFaceResult;
+        if (faceResult != null && !faceResult.faceLandmarks().isEmpty()) {
+            List<NormalizedLandmark> faceLandmarks = faceResult.faceLandmarks().get(0);
+            if (faceLandmarks.size() > 473) {
+                // Dibujar solo puntos clave de los ojos
+                NormalizedLandmark leftEye = faceLandmarks.get(468);
+                NormalizedLandmark rightEye = faceLandmarks.get(473);
 
-                Paint textoBarra = new Paint();
-                textoBarra.setColor(Color.WHITE);
-                textoBarra.setTextSize(28f);
-                canvas.drawText(
-                        "Progreso: " + (int)(progreso * 100) + "%",
-                        barraX, barraY + barraHeight + 35, textoBarra
+                canvas.drawCircle(
+                        leftEye.x() * canvas.getWidth(),
+                        leftEye.y() * canvas.getHeight(),
+                        8f, eyePaint
+                );
+                canvas.drawCircle(
+                        rightEye.x() * canvas.getWidth(),
+                        rightEye.y() * canvas.getHeight(),
+                        8f, eyePaint
                 );
             }
-
-            // Mostrar último gesto mientras no expire el tiempo
-            if (currentTime - lastGestureTime < GESTURE_DISPLAY_DURATION_MS && !lastGesture.isEmpty()) {
-                Paint backgroundPaint = new Paint();
-                backgroundPaint.setColor(Color.argb(150, 0, 0, 0));
-                canvas.drawRect(20, 20, bufferedBitmap.getWidth() - 20, 100, backgroundPaint);
-
-                Paint textPaint = new Paint();
-                textPaint.setColor(Color.YELLOW);
-                textPaint.setTextSize(44f);
-                textPaint.setFakeBoldText(true);
-                canvas.drawText(lastGesture, 30, 70, textPaint);
-            }
-
-            runOnUiThread(() -> overlayImageView.setImageBitmap(bufferedBitmap));
         }
+    }
+
+    private void processGesture(Canvas canvas, long currentTime) {
+        float[] inputVector = createInputVector(latestHandResult, latestFaceResult);
+
+        boolean hayManos = (latestHandResult != null && !latestHandResult.landmarks().isEmpty());
+
+        if (!hayManos && (currentTime - gestureStartTime) > MAX_PROCESSING_TIME_MS) {
+            resetGestureState();
+            gestureStartTime = currentTime;
+        }
+
+        if (hayManos) {
+            framesValidos++;
+            if (ultimoInputVector != null && calcularSimilitud(ultimoInputVector, inputVector) > SIMILITUD_UMBRAL) {
+                framesConsistentes++;
+            } else {
+                framesConsistentes = 1;
+            }
+            ultimoInputVector = inputVector.clone();
+        } else {
+            framesValidos = Math.max(0, framesValidos - 2);
+            framesConsistentes = 0;
+            ultimoInputVector = null;
+        }
+
+        synchronized (framesBuffer) {
+            if (framesBuffer.size() == MAX_FRAMES) {
+                framesBuffer.pollFirst();
+            }
+            framesBuffer.addLast(inputVector);
+        }
+
+        // Procesar gesto si se cumplen las condiciones
+        if (framesBuffer.size() == MAX_FRAMES &&
+                framesValidos >= MIN_FRAMES_VALIDOS &&
+                framesConsistentes >= MIN_FRAMES_CONSISTENTES) {
+
+            if (!tts.isSpeaking()) {
+                try {
+                    float[][][] inputSequence = createInputSequence();
+                    Pair<String, Float> result = runGestureInference(inputSequence);
+                    String detectedGesture = result.first;
+                    float maxConfidence = result.second;
+
+                    if (maxConfidence >= UMBRAL_MINIMO_CONFIANZA && isConsistentGesture(detectedGesture)) {
+                        if (!detectedGesture.equals(previousGesture)) {
+                            speak(detectedGesture);
+                            previousGesture = detectedGesture;
+                            registrarTraduccion("senas_a_voz", detectedGesture, detectedGesture);
+                        }
+
+                        lastGesture = detectedGesture;
+                        lastGestureTime = currentTime;
+                    }
+                } catch (Exception e) {
+                    Log.e(TAG, "Error durante la inferencia de gestos", e);
+                }
+            }
+        }
+
+        // Dibujar progreso y gesto
+        drawProgress(canvas);
+        drawCurrentGesture(canvas, currentTime);
+    }
+
+    private void drawProgress(Canvas canvas) {
+        if (framesBuffer.size() < MAX_FRAMES ||
+                framesValidos < MIN_FRAMES_VALIDOS ||
+                framesConsistentes < MIN_FRAMES_CONSISTENTES) {
+
+            float p1 = Math.min(1f, framesBuffer.size() / (float)MAX_FRAMES);
+            float p2 = Math.min(1f, framesValidos / (float)MIN_FRAMES_VALIDOS);
+            float p3 = Math.min(1f, framesConsistentes / (float)MIN_FRAMES_CONSISTENTES);
+            float progreso = (p1 + p2 + p3) / 3f;
+
+            int barraWidth = (int)(canvas.getWidth() * 0.5f);
+            int barraHeight = 20;
+            int barraX = 30;
+            int barraY = 130;
+
+            // Barra base
+            progressBarPaint.setColor(Color.DKGRAY);
+            canvas.drawRect(barraX, barraY, barraX + barraWidth, barraY + barraHeight, progressBarPaint);
+
+            // Barra progreso
+            progressBarPaint.setColor(Color.CYAN);
+            canvas.drawRect(barraX, barraY, barraX + (int)(barraWidth * progreso), barraY + barraHeight, progressBarPaint);
+
+            canvas.drawText(
+                    "Progreso: " + (int)(progreso * 100) + "%",
+                    barraX, barraY + barraHeight + 35, progressTextPaint
+            );
+        }
+    }
+
+    private void drawCurrentGesture(Canvas canvas, long currentTime) {
+        if (currentTime - lastGestureTime < GESTURE_DISPLAY_DURATION_MS && !lastGesture.isEmpty()) {
+            canvas.drawRect(20, 20, canvas.getWidth() - 20, 100, backgroundPaint);
+            canvas.drawText(lastGesture, 30, 70, textPaint);
+        }
+    }
+
+    private float calcularSimilitud(float[] a, float[] b) {
+        if (a == null || b == null || a.length != b.length) return 0f;
+        float suma = 0f, sumaA = 0f, sumaB = 0f;
+        for (int i = 0; i < a.length; i++) {
+            suma += a[i] * b[i];
+            sumaA += a[i] * a[i];
+            sumaB += b[i] * b[i];
+        }
+        if (sumaA == 0 || sumaB == 0) return 0f;
+        return suma / (float) (Math.sqrt(sumaA) * Math.sqrt(sumaB));
+    }
+
+    private float[][][] createInputSequence() {
+        float[][][] inputSequence = new float[1][MAX_FRAMES][FEATURE_LENGTH];
+
+        synchronized (framesBuffer) {
+            List<float[]> bufferList = new ArrayList<>(framesBuffer);
+
+            for (int i = 0; i < MAX_FRAMES; i++) {
+                float[] frameData;
+                if (i < bufferList.size()) {
+                    frameData = bufferList.get(i);
+                    if (frameData.length < FEATURE_LENGTH) {
+                        float[] tmp = new float[FEATURE_LENGTH];
+                        System.arraycopy(frameData, 0, tmp, 0, frameData.length);
+                        frameData = tmp;
+                    }
+                } else {
+                    frameData = new float[FEATURE_LENGTH];
+                }
+                inputSequence[0][i] = frameData;
+            }
+        }
+
+        return inputSequence;
     }
 
     private boolean isConsistentGesture(String gesture) {
-        if (gestureHistory.size() >= GESTURE_HISTORY_SIZE) {
-            gestureHistory.pollFirst();
-        }
-        gestureHistory.addLast(gesture);
+        synchronized (gestureHistory) {
+            if (gestureHistory.size() >= GESTURE_HISTORY_SIZE) {
+                gestureHistory.pollFirst();
+            }
+            gestureHistory.addLast(gesture);
 
-        return gestureHistory.stream().allMatch(g -> g.equals(gesture));
+            return gestureHistory.stream().allMatch(g -> g.equals(gesture));
+        }
     }
 
-    // Metodo para hablar
     private void speak(String text) {
-        if (tts != null && text != null && text.length() > 1) {  // evita texto de un solo caracter
+        if (tts != null && text != null && text.length() > 1) {
             tts.stop();
             String processedText = preprocessTextForTTS(text);
             Bundle params = new Bundle();
@@ -602,13 +665,11 @@ public class TraducirSenasVoz extends AppCompatActivity {
         }
     }
 
-
     private String preprocessTextForTTS(String text) {
         if (text == null || text.isEmpty()) {
             return text;
         }
 
-        // Convertir a minúsculas
         String processed = text.toLowerCase();
 
         switch (processed) {
@@ -617,9 +678,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
             case "ahi":
                 return "ahí";
             default:
-                // Para palabras no reconocidas, agregar puntos para forzar pronunciación de palabra
                 if (processed.length() > 3 && processed.equals(processed.toUpperCase())) {
-                    // Si viene en mayúsculas, es probable que se deletree
                     return processed.toLowerCase().replaceAll("(.)", "$1. ").trim();
                 }
                 return processed;
@@ -692,7 +751,6 @@ public class TraducirSenasVoz extends AppCompatActivity {
             if (handResult != null && handResult.landmarks().size() > handIdx && faceLandmarks != null) {
                 List<NormalizedLandmark> handLandmarks = handResult.landmarks().get(handIdx);
 
-                // Al ojo izquierdo
                 float minDistIzq = Float.MAX_VALUE;
                 for (int puntoMano : PUNTOS_MANO_IMPORTANTES) {
                     NormalizedLandmark lmMano = handLandmarks.get(puntoMano);
@@ -702,7 +760,6 @@ public class TraducirSenasVoz extends AppCompatActivity {
                         if (d < minDistIzq) minDistIzq = d;
                     }
                 }
-                // Al ojo derecho
                 float minDistDer = Float.MAX_VALUE;
                 for (int puntoMano : PUNTOS_MANO_IMPORTANTES) {
                     NormalizedLandmark lmMano = handLandmarks.get(puntoMano);
@@ -715,8 +772,8 @@ public class TraducirSenasVoz extends AppCompatActivity {
                 inputList.add(minDistIzq == Float.MAX_VALUE ? 0f : minDistIzq);
                 inputList.add(minDistDer == Float.MAX_VALUE ? 0f : minDistDer);
             } else {
-                inputList.add(0f); // izq
-                inputList.add(0f); // der
+                inputList.add(0f);
+                inputList.add(0f);
             }
         }
 
@@ -724,7 +781,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
         for (int handIdx = 0; handIdx < NUM_HANDS; handIdx++) {
             if (handResult != null && handResult.landmarks().size() > handIdx && faceLandmarks != null) {
                 List<NormalizedLandmark> handLandmarks = handResult.landmarks().get(handIdx);
-                NormalizedLandmark centroPalma = handLandmarks.get(0); // punto 0 = centro palma
+                NormalizedLandmark centroPalma = handLandmarks.get(0);
 
                 float centroOjoIzqX = 0f, centroOjoIzqY = 0f;
                 for (int idx : INDICES_PUNTOS_OJO_IZQ) {
@@ -744,7 +801,6 @@ public class TraducirSenasVoz extends AppCompatActivity {
                 centroOjoDerX /= INDICES_PUNTOS_OJO_DER.length;
                 centroOjoDerY /= INDICES_PUNTOS_OJO_DER.length;
 
-                // Distancias (euclideana 2D)
                 float distCentroIzq = (float) Math.sqrt(Math.pow(centroPalma.x() - centroOjoIzqX, 2) + Math.pow(centroPalma.y() - centroOjoIzqY, 2));
                 float distCentroDer = (float) Math.sqrt(Math.pow(centroPalma.x() - centroOjoDerX, 2) + Math.pow(centroPalma.y() - centroOjoDerY, 2));
                 inputList.add(distCentroIzq);
@@ -755,7 +811,6 @@ public class TraducirSenasVoz extends AppCompatActivity {
             }
         }
 
-        // --- Completamos a 550 features si faltan ---
         float[] inputArray = new float[FEATURE_LENGTH];
         for (int i = 0; i < FEATURE_LENGTH; i++) {
             inputArray[i] = (i < inputList.size()) ? inputList.get(i) : 0f;
@@ -769,24 +824,24 @@ public class TraducirSenasVoz extends AppCompatActivity {
                         Math.pow(a.y() - b.y(), 2) +
                         Math.pow(a.z() - b.z(), 2));
     }
+
     private float distancia2D(NormalizedLandmark a, NormalizedLandmark b) {
         return (float) Math.sqrt(
                 Math.pow(a.x() - b.x(), 2) +
                         Math.pow(a.y() - b.y(), 2));
     }
 
-
-
     private void onFaceLandmarkerResult(FaceLandmarkerResult result, MPImage image) {
         latestFaceResult = result;
+        needsOverlayUpdate = true;
         updateOverlayBitmap();
     }
 
     private void onHandLandmarkerResult(HandLandmarkerResult result, MPImage image) {
         latestHandResult = result;
+        needsOverlayUpdate = true;
         updateOverlayBitmap();
     }
-
 
     private void onHandLandmarkerError(RuntimeException error) {
         Log.e(TAG, "Hand detection error: " + error.getMessage());
@@ -805,15 +860,8 @@ public class TraducirSenasVoz extends AppCompatActivity {
             }
         }
         String detectedLabel = labels.get(maxIndex);
-        if (palabrasDirectas.contains(detectedLabel)) {
-            return new Pair<>(detectedLabel, maxConfidence);
-        } else {
-            // aquí podrías tener un manejo distinto si deseas, por ahora es directo
-            return new Pair<>(detectedLabel, maxConfidence);
-        }
+        return new Pair<>(detectedLabel, maxConfidence);
     }
-
-
 
     private void startCamera() {
         ListenableFuture<ProcessCameraProvider> cameraProviderFuture =
@@ -873,7 +921,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         yuvImage.compressToJpeg(
                 new Rect(0, 0, imageProxy.getWidth(), imageProxy.getHeight()),
-                100,  // Calidad máxima
+                100,
                 out
         );
 
@@ -883,13 +931,11 @@ public class TraducirSenasVoz extends AppCompatActivity {
         Matrix matrix = new Matrix();
         matrix.postRotate(imageProxy.getImageInfo().getRotationDegrees());
         if (isFrontCamera) {
-            matrix.postScale(-1f, 1f);  // espejo horizontal SOLO para la cámara frontal
+            matrix.postScale(-1f, 1f);
         }
 
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
-
     }
-
 
     private void analyzeImage(@NonNull ImageProxy imageProxy) {
         if (isProcessing) {
@@ -909,6 +955,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
             latestBitmap = bitmap;
             MPImage mpImage = new BitmapImageBuilder(bitmap).build();
 
+            // Procesar de forma asíncrona para mejor rendimiento
             handLandmarker.detectAsync(mpImage, imageProxy.getImageInfo().getTimestamp());
             faceLandmarker.detectAsync(mpImage, imageProxy.getImageInfo().getTimestamp());
 
@@ -930,7 +977,6 @@ public class TraducirSenasVoz extends AppCompatActivity {
             return;
         }
 
-        // Fecha y hora actual
         TimeZone tz = TimeZone.getTimeZone("America/Lima");
         SimpleDateFormat sdfFecha = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
         SimpleDateFormat sdfHora = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
@@ -960,7 +1006,6 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     }
                 });
     }
-
 
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
@@ -992,6 +1037,14 @@ public class TraducirSenasVoz extends AppCompatActivity {
         if (faceLandmarker != null) {
             faceLandmarker.close();
         }
-        cameraExecutor.shutdown();
+        if (overlayBitmap != null && !overlayBitmap.isRecycled()) {
+            overlayBitmap.recycle();
+        }
+        if (cameraExecutor != null) {
+            cameraExecutor.shutdown();
+        }
+        if (overlayExecutor != null) {
+            overlayExecutor.shutdown();
+        }
     }
 }
