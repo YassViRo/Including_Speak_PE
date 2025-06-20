@@ -18,7 +18,6 @@ import android.speech.tts.Voice;
 import android.util.Log;
 import android.util.Pair;
 import android.util.Size;
-import android.os.Bundle;
 import android.speech.tts.UtteranceProgressListener;
 import java.util.Set;
 import android.widget.ImageView;
@@ -84,74 +83,82 @@ import retrofit2.Response;
 
 public class TraducirSenasVoz extends AppCompatActivity {
 
-    private boolean isFrontCamera = false;
+    // === Parámetros de cámara y procesamiento general ===
+    private boolean isFrontCamera = false; // Cámara frontal o trasera
+    private CameraSelector cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA; // Selector de cámara
+    private static final int CAMERA_PERMISSION_CODE = 1001; // Código de permiso de cámara
+    private static final String TAG = "HandDetectionActivity"; // Tag de logs
+    private static final int TARGET_WIDTH = 640;  // Ancho de la imagen objetivo
+    private static final int TARGET_HEIGHT = 480; // Alto de la imagen objetivo
 
-    private CameraSelector cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA;
+    // === Detección de landmarks ===
+    private HandLandmarker handLandmarker; // Detector de manos
+    private FaceLandmarker faceLandmarker; // Detector de rostro
 
-    private static final String TAG = "HandDetectionActivity";
-    private static final int CAMERA_PERMISSION_CODE = 1001;
-    private static final int TARGET_WIDTH = 640;
-    private static final int TARGET_HEIGHT = 480;
+    private volatile HandLandmarkerResult latestHandResult; // Resultado actual de manos
+    private volatile FaceLandmarkerResult latestFaceResult; // Resultado actual de cara
 
-    private HandLandmarker handLandmarker;
-    private ExecutorService cameraExecutor;
-    private ImageView overlayImageView;
-    private PreviewView previewView;
-    private Bitmap latestBitmap;
-    private boolean isProcessing = false;
+    // === Variables de procesamiento de frames ===
+    private boolean isProcessing = false; // Control de procesamiento concurrente
+    private Bitmap latestBitmap; // Último frame de la cámara
+    private Bitmap bufferedBitmap; // Frame para overlay
+    private final Object bitmapLock = new Object(); // Lock de concurrencia para el bitmap
 
-    private final Paint landmarkPaint;
-    private final Paint connectionPaint;
+    // === Ejecutor de la cámara ===
+    private ExecutorService cameraExecutor; // Executor de hilos para la cámara
 
-    private FaceLandmarker faceLandmarker;
+    // === Vistas UI ===
+    private ImageView overlayImageView; // Imagen de overlay para dibujar landmarks
+    private PreviewView previewView; // Vista de la cámara
 
-    private Bitmap bufferedBitmap;
-    private final Object bitmapLock = new Object();
+    // === Dibujo de landmarks ===
+    private final Paint landmarkPaint; // Puntos
+    private final Paint connectionPaint; // Conexiones entre puntos
 
-    private volatile HandLandmarkerResult latestHandResult;
-    private volatile FaceLandmarkerResult latestFaceResult;
+    // === Modelo TensorFlow Lite ===
+    private Interpreter tfliteInterpreter; // Modelo TFLite
+    private List<String> labels; // Etiquetas de salida del modelo
 
-    private Interpreter tfliteInterpreter;
-    private List<String> labels;
+    // === Parámetros del modelo (estructura de entrada) ===
+    private static final int MAX_FRAMES = 60; // Frames secuenciales para el modelo
+    private static final int NUM_HANDS = 2; // Máx. cantidad de manos
+    private static final int NUM_LANDMARKS = 21; // Puntos por mano
+    private static final int LANDMARK_DIMS = 3; // Dimensiones (x,y,z)
+    private static final int NUM_EYE_POINTS = 32; // Puntos por ojo
+    private static final int NUM_IMPORTANT_HAND_POINTS = 5; // Puntas de los dedos
+    private static final int EYE_FEATURES = 4; // No usado realmente (puede eliminarse)
+    private static final int FEATURE_LENGTH = 550; // Longitud total del vector de entrada
 
-    private final int MAX_FRAMES = 60; // Ajusta esto al mismo MAX_FRAMES de Python
+    // === Variables de control de gestos ===
+    private TextToSpeech tts; // Síntesis de voz
+    private String previousGesture = ""; // Último gesto detectado
 
-    private static final int NUM_HANDS = 2;
-    private static final int NUM_LANDMARKS = 21;
-    private static final int LANDMARK_DIMS = 3;
+    private int framesValidos = 0; // Frames válidos (con manos)
+    private int framesConsistentes = 0; // Frames consistentes (gesto estable)
+    private float[] ultimoInputVector = null; // Último vector de entrada (para comparar)
 
-    private static final int NUM_EYE_POINTS = 32;
-    private static final int NUM_IMPORTANT_HAND_POINTS = 5;
-    private static final int EYE_FEATURES = 4; // (x, y) de cada ojo
-    private static final int FEATURE_LENGTH = 550;
+    private static final int MIN_FRAMES_VALIDOS = 12; // Mínimos frames válidos
+    private static final int MIN_FRAMES_CONSISTENTES = 6; // Mínimos frames consistentes
 
-    private TextToSpeech tts;
-    private String previousGesture = "";
+    private static final float UMBRAL_MINIMO_CONFIANZA = 0.85f; // Umbral de confianza del modelo
+    private static final float SIMILITUD_UMBRAL = 0.85f; // Umbral de similitud entre frames
 
-    private int framesValidos = 0; // Frames con manos detectadas
-    private int framesConsistentes = 0; // Frames con el mismo gesto "estable"
-    private float[] ultimoInputVector = null; // Para comparar cambios
-    private static final int MIN_FRAMES_VALIDOS = 20; // Ajusta según experiencia
-    private static final int MIN_FRAMES_CONSISTENTES = 10; // Ajusta según experiencia
+    private Deque<float[]> framesBuffer = new ArrayDeque<>(); // Buffer circular de frames
 
-    private static final float UMBRAL_MINIMO_CONFIANZA = 0.90f; //0.8
-    private static final float SIMILITUD_UMBRAL = 0.92f;  //0.9
+    private static final long MAX_PROCESSING_TIME_MS = 5000; // Tiempo máx. de espera sin manos (5s)
+    private long gestureStartTime = System.currentTimeMillis(); // Inicio del tiempo del gesto
 
-    private Deque<float[]> framesBuffer = new ArrayDeque<>();
-
-    private static final long MAX_PROCESSING_TIME_MS = 5000; // 5 segundos
-    private long gestureStartTime = System.currentTimeMillis();
-
-    private static final int GESTURE_HISTORY_SIZE = 3;
+    private static final int GESTURE_HISTORY_SIZE = 3; // Tamaño de historial de gestos para consistencia
     private final Deque<String> gestureHistory = new ArrayDeque<>();
 
-    private String lastGesture = "";
-    private long lastGestureTime = 0;
-    private static final long GESTURE_DISPLAY_DURATION_MS = 2000;
+    private String lastGesture = ""; // Último gesto mostrado
+    private long lastGestureTime = 0; // Tiempo de último gesto mostrado
+    private static final long GESTURE_DISPLAY_DURATION_MS = 2000; // Tiempo de visualización (2s)
 
-    private static final int[] INDICES_PUNTOS_OJO_IZQ = {33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246};
-    private static final int[] INDICES_PUNTOS_OJO_DER = {362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398};
-    private static final int[] PUNTOS_MANO_IMPORTANTES = {4, 8, 12, 16, 20}; // puntas de dedos
+    // === Índices de puntos específicos de rostro y manos ===
+    private static final int[] INDICES_PUNTOS_OJO_IZQ = {33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246}; // Ojo izquierdo
+    private static final int[] INDICES_PUNTOS_OJO_DER = {362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398}; // Ojo derecho
+    private static final int[] PUNTOS_MANO_IMPORTANTES = {4, 8, 12, 16, 20}; // Puntas de dedos
 
     private static final int[][] HAND_CONNECTIONS = {
             {0, 1}, {1, 2}, {2, 3}, {3, 4},
@@ -241,6 +248,13 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     @Override
                     public void onDone(String utteranceId) {
                         Log.d(TAG, "TTS completado: " + utteranceId);
+                        runOnUiThread(() -> {
+                            framesBuffer.clear();
+                            framesValidos = 0;
+                            framesConsistentes = 0;
+                            ultimoInputVector = null;
+                            gestureHistory.clear();
+                        });
                     }
 
                     @Override
@@ -493,28 +507,26 @@ public class TraducirSenasVoz extends AppCompatActivity {
                             framesValidos >= MIN_FRAMES_VALIDOS &&
                             framesConsistentes >= MIN_FRAMES_CONSISTENTES
             ) {
-                try {
-                    float[][][] inputSequence = createInputSequence();
-                    Pair<String, Float> result = runGestureInference(inputSequence);
-                    String detectedGesture = result.first;
-                    float maxConfidence = result.second;
+                if (!tts.isSpeaking()) {
+                    try {
+                        float[][][] inputSequence = createInputSequence();
+                        Pair<String, Float> result = runGestureInference(inputSequence);
+                        String detectedGesture = result.first;
+                        float maxConfidence = result.second;
 
-                    if (maxConfidence >= UMBRAL_MINIMO_CONFIANZA && isConsistentGesture(detectedGesture)) {
-                        if (!detectedGesture.equals(previousGesture)) {
-                            speak(detectedGesture);
-                            previousGesture = detectedGesture;
-                            registrarTraduccion("senas_a_voz", detectedGesture, detectedGesture);
-                            framesBuffer.clear();
-                            framesValidos = 0;
-                            framesConsistentes = 0;
-                            ultimoInputVector = null;
+                        if (maxConfidence >= UMBRAL_MINIMO_CONFIANZA && isConsistentGesture(detectedGesture)) {
+                            if (!detectedGesture.equals(previousGesture)) {
+                                speak(detectedGesture);
+                                previousGesture = detectedGesture;
+                                registrarTraduccion("senas_a_voz", detectedGesture, detectedGesture);
+                            }
+
+                            lastGesture = detectedGesture;
+                            lastGestureTime = currentTime;
                         }
-
-                        lastGesture = detectedGesture;
-                        lastGestureTime = currentTime;
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error durante la inferencia de gestos", e);
                     }
-                } catch (Exception e) {
-                    Log.e(TAG, "Error durante la inferencia de gestos", e);
                 }
             }
 
@@ -527,7 +539,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
                 float p1 = Math.min(1f, framesBuffer.size() / (float)MAX_FRAMES);
                 float p2 = Math.min(1f, framesValidos / (float)MIN_FRAMES_VALIDOS);
                 float p3 = Math.min(1f, framesConsistentes / (float)MIN_FRAMES_CONSISTENTES);
-                float progreso = Math.min(p1, Math.min(p2, p3));
+                float progreso = (p1 + p2 + p3) / 3f;
                 int barraWidth = (int)(bufferedBitmap.getWidth() * 0.5f);
                 int barraHeight = 20;
                 int barraX = 30;
