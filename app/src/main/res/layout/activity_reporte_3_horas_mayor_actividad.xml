@@ -95,7 +95,16 @@
             android:layout_marginBottom="8dp"
             android:visibility="gone"/>
 
-        <!-- Títulos columnas -->
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Horario (AM)"
+            android:textStyle="bold"
+            android:textSize="16sp"
+            android:textColor="@color/black"
+            android:layout_marginBottom="4dp"/>
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -107,17 +116,15 @@
             android:background="#F2F2F2">
 
             <TextView
-                android:id="@+id/lblHorario"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="Horario"
+                android:text="Hora"
                 android:textStyle="bold"
                 android:textColor="@color/black"
                 android:textSize="16sp"
                 android:layout_weight="1"/>
 
             <TextView
-                android:id="@+id/lblCantidad"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Cantidad"
@@ -126,12 +133,55 @@
                 android:textSize="16sp"/>
         </LinearLayout>
 
-        <!-- Lista de horas TOP -->
         <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/recyclerHoras"
+            android:id="@+id/recyclerHorasAM"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:layout_marginBottom="16dp"/>
+
+        <!-- Lista de horas TOP PM -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Horario (PM)"
+            android:textStyle="bold"
+            android:textSize="16sp"
+            android:textColor="@color/black"
+            android:layout_marginBottom="4dp"/>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingBottom="2dp"
+            android:paddingTop="4dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:background="#F2F2F2">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:text="Hora"
+                android:textStyle="bold"
+                android:textColor="@color/black"
+                android:textSize="16sp"
+                android:layout_weight="1"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Cantidad"
+                android:textStyle="bold"
+                android:textColor="@color/black"
+                android:textSize="16sp"/>
+        </LinearLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recyclerHorasPM"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:padding="8dp"/>
     </LinearLayout>
 

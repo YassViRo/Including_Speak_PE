@@ -27,8 +27,10 @@ import retrofit2.Response;
 
 public class Reporte3HorasMayorActividad extends AppCompatActivity {
 
-    private RecyclerView recyclerHoras;
-    private HorasAdapter adapter;
+    private RecyclerView recyclerHorasAM;
+    private RecyclerView recyclerHorasPM;
+    private HorasAdapter adapterAM;
+    private HorasAdapter adapterPM;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,10 +40,15 @@ public class Reporte3HorasMayorActividad extends AppCompatActivity {
         ImageView icAtras = findViewById(R.id.ic_atras);
         icAtras.setOnClickListener(v -> finish());
 
-        recyclerHoras = findViewById(R.id.recyclerHoras);
-        recyclerHoras.setLayoutManager(new LinearLayoutManager(this));
-        adapter = new HorasAdapter(new ArrayList<>());
-        recyclerHoras.setAdapter(adapter);
+        recyclerHorasAM = findViewById(R.id.recyclerHorasAM);
+        recyclerHorasAM.setLayoutManager(new LinearLayoutManager(this));
+        adapterAM = new HorasAdapter(new ArrayList<>());
+        recyclerHorasAM.setAdapter(adapterAM);
+
+        recyclerHorasPM = findViewById(R.id.recyclerHorasPM);
+        recyclerHorasPM.setLayoutManager(new LinearLayoutManager(this));
+        adapterPM = new HorasAdapter(new ArrayList<>());
+        recyclerHorasPM.setAdapter(adapterPM);
 
         Spinner spinnerAnio = findViewById(R.id.spinnerAnio);
         Spinner spinnerMes = findViewById(R.id.spinnerMes);
@@ -102,14 +109,31 @@ public class Reporte3HorasMayorActividad extends AppCompatActivity {
                     @Override
                     public void onResponse(Call<List<ReporteHoraActividadResponse>> call, Response<List<ReporteHoraActividadResponse>> response) {
                         if (response.isSuccessful() && response.body() != null) {
-                            adapter.actualizarLista(response.body());
+
+                            List<ReporteHoraActividadResponse> listaAM = new ArrayList<>();
+                            List<ReporteHoraActividadResponse> listaPM = new ArrayList<>();
+
+                            for (ReporteHoraActividadResponse item : response.body()) {
+                                String horaTexto = item.getHora_formato().toUpperCase();
+                                if (horaTexto.contains("AM")) {
+                                    listaAM.add(item);
+                                } else if (horaTexto.contains("PM")) {
+                                    listaPM.add(item);
+                                }
+                            }
+
+                            adapterAM.actualizarLista(listaAM);
+                            adapterPM.actualizarLista(listaPM);
                         } else {
-                            adapter.actualizarLista(new ArrayList<>());
+                            adapterAM.actualizarLista(new ArrayList<>());
+                            adapterPM.actualizarLista(new ArrayList<>());
                         }
                     }
+
                     @Override
                     public void onFailure(Call<List<ReporteHoraActividadResponse>> call, Throwable t) {
-                        adapter.actualizarLista(new ArrayList<>());
+                        adapterAM.actualizarLista(new ArrayList<>());
+                        adapterPM.actualizarLista(new ArrayList<>());
                     }
                 });
     }
