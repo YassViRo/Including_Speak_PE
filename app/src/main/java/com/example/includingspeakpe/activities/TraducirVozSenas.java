@@ -1,15 +1,15 @@
 package com.example.includingspeakpe.activities;
 
+// Importaciones necesarias para el reconocimiento de voz, manejo de archivos, fechas, base de datos, etc.
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
 import android.util.Log;
 import android.view.View;
-import android.widget.ImageView;
 import android.widget.Toast;
 import android.widget.VideoView;
-import android.widget.Button;
 import android.widget.TextView;
 import java.text.Normalizer;
 
@@ -26,12 +26,10 @@ import java.util.Date;
 import java.util.LinkedList;
 import java.util.Locale;
 import java.util.Queue;
-
-import android.net.Uri;
+import java.util.TimeZone;
+import java.io.InputStream;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.util.TimeZone;
 
 import androidx.cardview.widget.CardView;
 
@@ -40,56 +38,60 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 public class TraducirVozSenas extends AppCompatActivity {
+
+    // Código de solicitud para el reconocimiento de voz
     private static final int REQ_CODE_SPEECH_INPUT = 100;
-    private VideoView videoView;
 
-    private TextView labelPalabraActual;
+    // === Vistas de la UI ===
+    private VideoView videoView; // Muestra los videos de señas
+    private TextView labelPalabraActual; // Muestra la palabra que se está reproduciendo actualmente
+    private CardView cardMicrofono, cardCancelar, cardRegresar; // Botones de control (micro, cancelar, regresar)
+    private TextView fraseText; // Muestra la frase reconocida completa
 
-    private CardView cardMicrofono, cardCancelar, cardRegresar;
+    // === Variables de control de la lógica ===
+    private Queue<String> videosPorReproducir = new LinkedList<>(); // Cola de videos a reproducir
+    private String fraseReconocidaCompleta = ""; // Frase completa reconocida de la voz
 
-
-    private TextView fraseText;
-
-    private Queue<String> videosPorReproducir = new LinkedList<>();
-    private String fraseReconocidaCompleta = "";
-
-
+    // Runnable para limpiar el mensaje después de un tiempo
     private final Runnable limpiarMensajeRunnable = () -> fraseText.setText("");
-
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_traducir_voz_senas);
 
+        // === Inicialización de vistas ===
         videoView = findViewById(R.id.video_view);
         cardMicrofono = findViewById(R.id.card_microfono);
         fraseText = findViewById(R.id.frase_text);
         cardRegresar = findViewById(R.id.card_regresar);
         cardCancelar = findViewById(R.id.card_cancelar);
-
-        cardRegresar.setOnClickListener(v -> finish());
-        cardRegresar.setVisibility(View.VISIBLE);   // Por defecto visible
-
         labelPalabraActual = findViewById(R.id.label_palabra_actual);
 
+        // Configurar los listeners de los botones
+        cardRegresar.setOnClickListener(v -> finish());
         cardMicrofono.setOnClickListener(v -> iniciarReconocimientoVoz());
-        videoView.setOnCompletionListener(mp -> reproducirSiguienteEnCola());
         cardCancelar.setOnClickListener(v -> cancelarTraduccion());
-        cardCancelar.setVisibility(View.GONE);       // Por defecto oculto
 
-        // (Ya no necesitas btn_atras arriba)
+        // Configurar visibilidades iniciales
+        cardRegresar.setVisibility(View.VISIBLE);
+        cardCancelar.setVisibility(View.GONE);
+
+        // Configurar el comportamiento cuando un video termina
+        videoView.setOnCompletionListener(mp -> reproducirSiguienteEnCola());
     }
 
+    // Función que elimina acentos/tildes de los textos reconocidos para hacer coincidir con los archivos de los videos
     public static String quitarTildes(String input) {
         String normalized = Normalizer.normalize(input, Normalizer.Form.NFD);
         return normalized.replaceAll("[\\p{InCombiningDiacriticalMarks}]", "");
     }
 
+    // === Iniciar el reconocimiento de voz ===
     private void iniciarReconocimientoVoz() {
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES");
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES"); // Español de España
         intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla ahora...");
         try {
             startActivityForResult(intent, REQ_CODE_SPEECH_INPUT);
@@ -98,17 +100,18 @@ public class TraducirVozSenas extends AppCompatActivity {
         }
     }
 
+    // === Cancelar traducción (borra la cola y resetea pantalla) ===
     private void cancelarTraduccion() {
         videosPorReproducir.clear();
         videoView.stopPlayback();
         videoView.setBackgroundColor(0xFF000000); // Fondo negro
         fraseText.setText("Traducción cancelada.");
-        cardCancelar.setVisibility(View.GONE);    // Oculta cancelar
-        cardRegresar.setVisibility(View.VISIBLE); // Muestra regresar
-        fraseText.postDelayed(limpiarMensajeRunnable, 3000); // 3 segundos
+        cardCancelar.setVisibility(View.GONE);
+        cardRegresar.setVisibility(View.VISIBLE);
+        fraseText.postDelayed(limpiarMensajeRunnable, 3000);
     }
 
-
+    // === Recibir resultado del reconocimiento de voz ===
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -116,42 +119,46 @@ public class TraducirVozSenas extends AppCompatActivity {
             ArrayList<String> result = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
             if (result != null && !result.isEmpty()) {
                 String texto = result.get(0).toUpperCase(Locale.ROOT);
+                // Limpiamos el texto de caracteres especiales y dividimos en palabras
                 String[] palabras = texto.replace("-", " ")
                         .replaceAll("[^A-ZÑÁÉÍÓÚ ]", "")
                         .split("\\s+");
 
                 videosPorReproducir.clear();
                 StringBuilder fraseReconocida = new StringBuilder();
+
                 for (String palabra : palabras) {
                     if (!palabra.trim().isEmpty()) {
                         String palabraSinTilde = quitarTildes(palabra.trim());
                         String nombreArchivo = "CLASES/" + palabraSinTilde + ".mp4";
                         try {
+                            // Verificamos si existe el video correspondiente en los assets
                             getAssets().open(nombreArchivo).close();
                             videosPorReproducir.add(palabraSinTilde);
                             if (fraseReconocida.length() > 0) fraseReconocida.append(" ");
                             fraseReconocida.append(palabra.trim());
-                        } catch (Exception ignored) { }
+                        } catch (Exception ignored) {}
                     }
                 }
+
+                // Si encontramos palabras válidas las mostramos, si no, mostramos mensaje de error
                 fraseReconocidaCompleta = fraseReconocida.length() > 0 ? fraseReconocida.toString() : "No se encontraron señas.";
                 fraseText.setText(fraseReconocidaCompleta);
 
-                registrarTraduccion(
-                        "voz_a_senas",
-                        fraseReconocidaCompleta,  // textoEntrada: lo que el usuario dijo
-                        fraseReconocidaCompleta   // textoSalida: la traducción (puedes personalizar si cambias la salida)
-                );
+                // Registramos la traducción (envía a la API)
+                registrarTraduccion("voz_a_senas", fraseReconocidaCompleta, fraseReconocidaCompleta);
 
+                // Actualizamos botones según si hay videos que reproducir
                 cardCancelar.setVisibility(videosPorReproducir.isEmpty() ? View.GONE : View.VISIBLE);
                 cardRegresar.setVisibility(videosPorReproducir.isEmpty() ? View.VISIBLE : View.GONE);
 
+                // Comenzamos la reproducción
                 reproducirSiguienteEnCola();
             }
         }
     }
 
-
+    // === Lógica para reproducir los videos de forma secuencial ===
     private void reproducirSiguienteEnCola() {
         if (videosPorReproducir.isEmpty()) {
             labelPalabraActual.setVisibility(View.GONE);
@@ -161,28 +168,31 @@ public class TraducirVozSenas extends AppCompatActivity {
                 fraseText.setText("¡Traducción completada con éxito!");
             }
             videoView.stopPlayback();
-            videoView.setBackgroundColor(0xFF000000); // Fondo negro
-            cardCancelar.setVisibility(View.GONE);    // Oculta cancelar
-            cardRegresar.setVisibility(View.VISIBLE); // Muestra regresar
-            fraseText.postDelayed(limpiarMensajeRunnable, 3000); // Opcional
+            videoView.setBackgroundColor(0xFF000000);
+            cardCancelar.setVisibility(View.GONE);
+            cardRegresar.setVisibility(View.VISIBLE);
+            fraseText.postDelayed(limpiarMensajeRunnable, 3000);
             return;
         }
-        cardCancelar.setVisibility(View.VISIBLE);      // Mostrar mientras haya videos
-        cardRegresar.setVisibility(View.GONE);         // Oculta regresar mientras traduce
+
+        cardCancelar.setVisibility(View.VISIBLE);
+        cardRegresar.setVisibility(View.GONE);
+
         String palabra = videosPorReproducir.poll();
-        videoView.setBackgroundColor(0x00000000);      // Quitar fondo negro
+        videoView.setBackgroundColor(0x00000000); // Fondo transparente
         reproducirVideoParaPalabra(palabra);
     }
 
+    // === Método que carga y reproduce el video desde los assets ===
     private void reproducirVideoParaPalabra(String palabra) {
         String nombreArchivo = "CLASES/" + palabra + ".mp4";
         try {
-
             InputStream is = getAssets().open(nombreArchivo);
 
             labelPalabraActual.setText(palabra);
             labelPalabraActual.setVisibility(View.VISIBLE);
 
+            // Copiamos el archivo temporalmente para poder reproducirlo con VideoView
             File tempFile = File.createTempFile("temp_", ".mp4", getCacheDir());
             FileOutputStream fos = new FileOutputStream(tempFile);
             byte[] buffer = new byte[4096];
@@ -193,17 +203,17 @@ public class TraducirVozSenas extends AppCompatActivity {
             fos.close();
             is.close();
 
-            videoView.setBackgroundColor(0x00000000); // Quitar fondo negro
             videoView.setVideoURI(Uri.fromFile(tempFile));
             videoView.start();
 
         } catch (Exception e) {
             videoView.stopPlayback();
-            videoView.setBackgroundColor(0xFF000000); // Fondo negro si falla
-            videoView.postDelayed(this::reproducirSiguienteEnCola, 800);
+            videoView.setBackgroundColor(0xFF000000); // Si falla reproducimos fondo negro
+            videoView.postDelayed(this::reproducirSiguienteEnCola, 800); // Continuamos con el siguiente video
         }
     }
 
+    // === Enviar traducción al servidor para guardar el historial ===
     private void registrarTraduccion(String tipo, String textoEntrada, String textoSalida) {
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
         int idSesion = prefs.getInt("id_sesion", -1);
@@ -214,7 +224,6 @@ public class TraducirVozSenas extends AppCompatActivity {
             return;
         }
 
-        // Fecha y hora actual
         TimeZone tz = TimeZone.getTimeZone("America/Lima");
         SimpleDateFormat sdfFecha = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
         SimpleDateFormat sdfHora = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
@@ -244,5 +253,4 @@ public class TraducirVozSenas extends AppCompatActivity {
                     }
                 });
     }
-
 }

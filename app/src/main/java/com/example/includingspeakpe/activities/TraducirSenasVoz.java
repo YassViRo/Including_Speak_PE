@@ -63,12 +63,9 @@ import java.nio.channels.FileChannel;
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.Deque;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.TimeZone;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -93,44 +90,44 @@ public class TraducirSenasVoz extends AppCompatActivity {
     private static final int TARGET_HEIGHT = 480;
 
     // === Detección de landmarks ===
-    private HandLandmarker handLandmarker;
-    private FaceLandmarker faceLandmarker;
+    private HandLandmarker handLandmarker; //Detector de manos
+    private FaceLandmarker faceLandmarker; //Detector de cara
 
-    private volatile HandLandmarkerResult latestHandResult;
-    private volatile FaceLandmarkerResult latestFaceResult;
+    private volatile HandLandmarkerResult latestHandResult; //Última detección de manos (landmarks)
+    private volatile FaceLandmarkerResult latestFaceResult; //Última detección de cara (landmarks)
 
     // === Variables de procesamiento de frames ===
-    private volatile boolean isProcessing = false;
-    private Bitmap latestBitmap;
-    private Bitmap overlayBitmap;
-    private Canvas overlayCanvas;
-    private final Object bitmapLock = new Object();
+    private volatile boolean isProcessing = false; //Controla si se está procesando un frame actualmente
+    private Bitmap latestBitmap; //Última imagen de cámara (convertida a Bitmap)
+    private Bitmap overlayBitmap; //Imagen sobre la que se dibuja el overlay
+    private Canvas overlayCanvas; //Herramienta para dibujar en el overlayBitmap
+    private final Object bitmapLock = new Object(); //Protege el acceso al overlayBitmap para evitar conflictos entre hilos
 
     // === Control de rendimiento ===
-    private final AtomicLong lastOverlayUpdate = new AtomicLong(0);
-    private static final long OVERLAY_UPDATE_INTERVAL_MS = 33; // ~30 FPS para overlay
-    private volatile boolean needsOverlayUpdate = false;
+    private final AtomicLong lastOverlayUpdate = new AtomicLong(0); //Último momento en que se dibujó el overlay
+    private static final long OVERLAY_UPDATE_INTERVAL_MS = 33; // Máxima frecuencia de dibujo (33 ms = 30 FPS)
+    private volatile boolean needsOverlayUpdate = false; //Bandera que dice si hace falta redibujar
 
     // === Ejecutores optimizados ===
-    private ExecutorService cameraExecutor;
-    private ExecutorService overlayExecutor;
+    private ExecutorService cameraExecutor; //Procesa los frames de la cámara
+    private ExecutorService overlayExecutor; //Dibuja el overlay (gráficos superpuestos)
 
     // === Vistas UI ===
-    private ImageView overlayImageView;
-    private PreviewView previewView;
+    private ImageView overlayImageView; //Imagen de la cámara (en tiempo real)
+    private PreviewView previewView; //	El overlay (landmarks y gráficos superpuestos)
 
     // === Dibujo de landmarks optimizado ===
-    private final Paint landmarkPaint;
-    private final Paint connectionPaint;
-    private final Paint eyePaint;
-    private final Paint backgroundPaint;
-    private final Paint textPaint;
-    private final Paint progressBarPaint;
-    private final Paint progressTextPaint;
+    private final Paint landmarkPaint; //Configura el color y estilo para dibujar los puntos de los landmarks de la mano.
+    private final Paint connectionPaint; //Configura el color y estilo de las líneas que conectan los landmarks de la mano.
+    private final Paint eyePaint; //Configura el dibujo de los landmarks de los ojos.
+    private final Paint backgroundPaint; //Configura el fondo de la caja donde se muestra el nombre del gesto.
+    private final Paint textPaint; //Configura el estilo del texto del gesto detectado.
+    private final Paint progressBarPaint; //Configura el color de la barra de progreso.
+    private final Paint progressTextPaint; //Configura el estilo del texto que muestra el porcentaje de progreso.
 
     // === Modelo TensorFlow Lite ===
-    private Interpreter tfliteInterpreter;
-    private List<String> labels;
+    private Interpreter tfliteInterpreter; //Ejecuta el modelo de IA entrenado (modelo TFLite)
+    private List<String> labels; //Lista de nombres de los gestos que el modelo puede predecir
 
     // === Parámetros del modelo ===
     private static final int MAX_FRAMES = 60;
@@ -181,10 +178,6 @@ public class TraducirSenasVoz extends AppCompatActivity {
             {13, 17}, {17, 18}, {18, 19}, {19, 20},
             {0, 17},
     };
-
-    private static final Set<String> palabrasDirectas = new HashSet<>(Arrays.asList(
-            "TELEFONO", "AHI"
-    ));
 
     public TraducirSenasVoz() {
         // Inicializar paints una sola vez para mejor rendimiento
@@ -529,11 +522,13 @@ public class TraducirSenasVoz extends AppCompatActivity {
             ultimoInputVector = null;
         }
 
-        synchronized (framesBuffer) {
-            if (framesBuffer.size() == MAX_FRAMES) {
-                framesBuffer.pollFirst();
+        if (hayManos) {
+            synchronized (framesBuffer) {
+                if (framesBuffer.size() == MAX_FRAMES) {
+                    framesBuffer.pollFirst();
+                }
+                framesBuffer.addLast(inputVector);
             }
-            framesBuffer.addLast(inputVector);
         }
 
         // Procesar gesto si se cumplen las condiciones
