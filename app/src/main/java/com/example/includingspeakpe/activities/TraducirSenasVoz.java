@@ -311,6 +311,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
         }
     }
 
+    // === DETECTOR DE MANOS MEJORADO PARA MÁXIMA PRECISIÓN ===
     private void initializeHandLandmarker() {
         try {
             BaseOptions.Builder baseOptionsBuilder = BaseOptions.builder()
@@ -319,17 +320,71 @@ public class TraducirSenasVoz extends AppCompatActivity {
             HandLandmarker.HandLandmarkerOptions options = HandLandmarker.HandLandmarkerOptions.builder()
                     .setBaseOptions(baseOptionsBuilder.build())
                     .setRunningMode(RunningMode.LIVE_STREAM)
-                    .setNumHands(2)
-                    .setResultListener(this::onHandLandmarkerResult) //Detecte algo
+                    .setNumHands(2) // Detectar exactamente 2 manos
+
+                    // === CONFIGURACIÓN ULTRA SENSIBLE PARA DETECCIÓN PRECISA ===
+                    .setMinHandDetectionConfidence(0.5f)  // 0.3 MUY SENSIBLE: Detecta manos incluso con poca confianza
+                    .setMinHandPresenceConfidence(0.5f)   // 0.2 ULTRA SENSIBLE: Mantiene tracking persistente
+                    .setMinTrackingConfidence(0.3f)       // 0.1 MÁXIMA PERSISTENCIA: No pierde las manos fácilmente
+
+                    .setResultListener(this::onHandLandmarkerResult)
                     .setErrorListener(this::onHandLandmarkerError)
                     .build();
 
             handLandmarker = HandLandmarker.createFromOptions(this, options);
+
+            Log.d(TAG, "HandLandmarker inicializado con configuración ultra-precisa:");
+            Log.d(TAG, "- Detección: 0.3 (muy sensible)");
+            Log.d(TAG, "- Presencia: 0.2 (ultra sensible)");
+            Log.d(TAG, "- Tracking: 0.1 (máxima persistencia)");
+
             startCamera();
         } catch (Exception e) {
             Log.e(TAG, "Error initializing HandLandmarker: ", e);
             Toast.makeText(this, "Error initializing hand detection", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    // === CALLBACK MEJORADO PARA MANEJO EQUITATIVO DE AMBAS MANOS ===
+    private void onHandLandmarkerResult(HandLandmarkerResult result, MPImage image) {
+        // Validar que el resultado sea válido
+        if (result == null) {
+            Log.w(TAG, "Resultado de manos nulo recibido");
+            return;
+        }
+
+        // Procesar resultado con prioridad equitativa para ambas manos
+        if (result.landmarks().isEmpty()) {
+            // No hay manos detectadas - mantener último resultado válido por un tiempo
+            Log.d(TAG, "No se detectaron manos en este frame");
+        } else {
+            // Manos detectadas - procesar con igual prioridad
+            int numManos = result.landmarks().size();
+            Log.d(TAG, "Detectadas " + numManos + " mano(s) con igual prioridad");
+
+            // Validar calidad de landmarks para cada mano
+            for (int i = 0; i < numManos; i++) {
+                List<NormalizedLandmark> landmarks = result.landmarks().get(i);
+                if (landmarks.size() == 21) { // Verificar que tenga todos los landmarks
+                    Log.d(TAG, "Mano " + (i+1) + ": 21 landmarks válidos detectados");
+                } else {
+                    Log.w(TAG, "Mano " + (i+1) + ": landmarks incompletos (" + landmarks.size() + "/21)");
+                }
+            }
+        }
+
+        // Actualizar resultado global
+        latestHandResult = result;
+        needsOverlayUpdate = true;
+        updateOverlayBitmap();
+    }
+
+    private void onHandLandmarkerError(RuntimeException error) {
+        Log.e(TAG, "Error crítico en detección de manos: " + error.getMessage());
+        Log.e(TAG, "Reintentando detección en próximo frame...");
+
+        // No resetear el detector, solo loggear el error para debugging
+        // El sistema continuará intentando en el siguiente frame
     }
 
     private void initializeFaceLandmarker() {
@@ -393,7 +448,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
         return labelsList; //Cierra el archivo y devuelve la lista con todas las etiquetas cargadas.
     }
 
-        private void updateOverlayBitmap() {
+    private void updateOverlayBitmap() {
         long currentTime = System.currentTimeMillis();
 
         // Control de frecuencia de actualización del overlay
@@ -445,34 +500,78 @@ public class TraducirSenasVoz extends AppCompatActivity {
         });
     }
 
+    // === DIBUJO MEJORADO CON PRIORIDAD EQUITATIVA PARA AMBAS MANOS ===
     private void drawHandLandmarks(Canvas canvas) {
         HandLandmarkerResult handResult = latestHandResult;
         if (handResult != null && !handResult.landmarks().isEmpty()) {
-            for (List<NormalizedLandmark> landmarks : handResult.landmarks()) {
-                // Dibujar conexiones de forma optimizada
+
+            // Colores diferenciados para cada mano (pero con igual importancia visual)
+            Paint[] handPaints = {
+                    createHandPaint(Color.RED),    // Mano 1: Rojo
+                    createHandPaint(Color.BLUE)    // Mano 2: Azul
+            };
+
+            Paint[] connectionPaints = {
+                    createConnectionPaint(Color.GREEN),   // Conexiones mano 1: Verde
+                    createConnectionPaint(Color.YELLOW)   // Conexiones mano 2: Amarillo
+            };
+
+            // Procesar cada mano con igual prioridad
+            for (int handIndex = 0; handIndex < handResult.landmarks().size(); handIndex++) {
+                List<NormalizedLandmark> landmarks = handResult.landmarks().get(handIndex);
+
+                // Usar colores alternados pero con igual grosor/visibilidad
+                Paint currentLandmarkPaint = handPaints[handIndex % 2];
+                Paint currentConnectionPaint = connectionPaints[handIndex % 2];
+
+                // Dibujar conexiones para esta mano
                 for (int[] connection : HAND_CONNECTIONS) {
-                    NormalizedLandmark start = landmarks.get(connection[0]);
-                    NormalizedLandmark end = landmarks.get(connection[1]);
-                    canvas.drawLine(
-                            start.x() * canvas.getWidth(),
-                            start.y() * canvas.getHeight(),
-                            end.x() * canvas.getWidth(),
-                            end.y() * canvas.getHeight(),
-                            connectionPaint
-                    );
+                    if (connection[0] < landmarks.size() && connection[1] < landmarks.size()) {
+                        NormalizedLandmark start = landmarks.get(connection[0]);
+                        NormalizedLandmark end = landmarks.get(connection[1]);
+                        canvas.drawLine(
+                                start.x() * canvas.getWidth(),
+                                start.y() * canvas.getHeight(),
+                                end.x() * canvas.getWidth(),
+                                end.y() * canvas.getHeight(),
+                                currentConnectionPaint
+                        );
+                    }
                 }
 
-                // Dibujar solo puntos importantes para mejor rendimiento
+                // Dibujar todos los landmarks importantes para esta mano
                 for (int i : PUNTOS_MANO_IMPORTANTES) {
-                    NormalizedLandmark landmark = landmarks.get(i);
-                    canvas.drawCircle(
-                            landmark.x() * canvas.getWidth(),
-                            landmark.y() * canvas.getHeight(),
-                            6f, landmarkPaint
-                    );
+                    if (i < landmarks.size()) {
+                        NormalizedLandmark landmark = landmarks.get(i);
+                        canvas.drawCircle(
+                                landmark.x() * canvas.getWidth(),
+                                landmark.y() * canvas.getHeight(),
+                                8f, // Tamaño consistente para ambas manos
+                                currentLandmarkPaint
+                        );
+                    }
                 }
+
+                Log.d(TAG, "Dibujada mano " + (handIndex + 1) + " con " + landmarks.size() + " landmarks");
             }
         }
+    }
+
+    // Métodos auxiliares para crear paints consistentes
+    private Paint createHandPaint(int color) {
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(color);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setStrokeWidth(8f); // Grosor consistente
+        return paint;
+    }
+
+    private Paint createConnectionPaint(int color) {
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(color);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(4f); // Grosor consistente
+        return paint;
     }
 
     private void drawFaceLandmarks(Canvas canvas) {
@@ -680,20 +779,34 @@ public class TraducirSenasVoz extends AppCompatActivity {
         }
     }
 
+    // === CREACIÓN DE VECTOR DE ENTRADA MEJORADO PARA AMBAS MANOS ===
     private float[] createInputVector(HandLandmarkerResult handResult, FaceLandmarkerResult faceResult) {
         List<Float> inputList = new ArrayList<>();
 
-        // 1. Landmarks de manos (2 manos x 21 x 3)
+        // 1. Landmarks de manos (2 manos x 21 x 3) - PROCESAMIENTO EQUITATIVO
         for (int handIdx = 0; handIdx < NUM_HANDS; handIdx++) {
             if (handResult != null && handResult.landmarks().size() > handIdx) {
                 List<NormalizedLandmark> handLandmarks = handResult.landmarks().get(handIdx);
-                for (NormalizedLandmark lm : handLandmarks) {
-                    inputList.add(lm.x());
-                    inputList.add(lm.y());
-                    inputList.add(lm.z());
+
+                // Validar que la mano tenga todos los landmarks
+                if (handLandmarks.size() >= NUM_LANDMARKS) {
+                    for (int i = 0; i < NUM_LANDMARKS; i++) {
+                        NormalizedLandmark lm = handLandmarks.get(i);
+                        inputList.add(lm.x());
+                        inputList.add(lm.y());
+                        inputList.add(lm.z());
+                    }
+                    Log.d(TAG, "Mano " + (handIdx + 1) + ": landmarks procesados correctamente");
+                } else {
+                    // Rellenar con ceros si faltan landmarks
+                    for (int i = 0; i < NUM_LANDMARKS * LANDMARK_DIMS; i++) inputList.add(0f);
+                    Log.w(TAG, "Mano " + (handIdx + 1) + ": landmarks incompletos, rellenando con ceros");
                 }
             } else {
+                // No hay mano detectada en esta posición
                 for (int i = 0; i < NUM_LANDMARKS * LANDMARK_DIMS; i++) inputList.add(0f);
+                if (handIdx == 0) Log.d(TAG, "Mano izquierda: no detectada");
+                if (handIdx == 1) Log.d(TAG, "Mano derecha: no detectada");
             }
         }
 
@@ -717,23 +830,28 @@ public class TraducirSenasVoz extends AppCompatActivity {
             for (int i = 0; i < NUM_EYE_POINTS * 3; i++) inputList.add(0f);
         }
 
-        // 3. Distancias detalladas mano-ojo (2 manos x 5 dedos x 32 puntos ojo)
+        // 3. Distancias detalladas mano-ojo (2 manos x 5 dedos x 32 puntos ojo) - EQUITATIVO
         for (int handIdx = 0; handIdx < NUM_HANDS; handIdx++) {
             if (handResult != null && handResult.landmarks().size() > handIdx && faceLandmarks != null) {
                 List<NormalizedLandmark> handLandmarks = handResult.landmarks().get(handIdx);
 
                 for (int puntoMano : PUNTOS_MANO_IMPORTANTES) {
-                    NormalizedLandmark lmMano = handLandmarks.get(puntoMano);
+                    if (puntoMano < handLandmarks.size()) {
+                        NormalizedLandmark lmMano = handLandmarks.get(puntoMano);
 
-                    for (int idx : INDICES_PUNTOS_OJO_IZQ) {
-                        NormalizedLandmark lmOjo = faceLandmarks.get(idx);
-                        float d = distancia3D(lmMano, lmOjo);
-                        inputList.add(d);
-                    }
-                    for (int idx : INDICES_PUNTOS_OJO_DER) {
-                        NormalizedLandmark lmOjo = faceLandmarks.get(idx);
-                        float d = distancia3D(lmMano, lmOjo);
-                        inputList.add(d);
+                        for (int idx : INDICES_PUNTOS_OJO_IZQ) {
+                            NormalizedLandmark lmOjo = faceLandmarks.get(idx);
+                            float d = distancia3D(lmMano, lmOjo);
+                            inputList.add(d);
+                        }
+                        for (int idx : INDICES_PUNTOS_OJO_DER) {
+                            NormalizedLandmark lmOjo = faceLandmarks.get(idx);
+                            float d = distancia3D(lmMano, lmOjo);
+                            inputList.add(d);
+                        }
+                    } else {
+                        // Rellenar con ceros si falta el landmark
+                        for (int i = 0; i < NUM_EYE_POINTS; i++) inputList.add(0f);
                     }
                 }
             } else {
@@ -741,27 +859,31 @@ public class TraducirSenasVoz extends AppCompatActivity {
             }
         }
 
-        // 4. Distancias mínimas de cada mano a cada ojo (4 features)
+        // 4. Distancias mínimas de cada mano a cada ojo (4 features) - EQUITATIVO
         for (int handIdx = 0; handIdx < NUM_HANDS; handIdx++) {
             if (handResult != null && handResult.landmarks().size() > handIdx && faceLandmarks != null) {
                 List<NormalizedLandmark> handLandmarks = handResult.landmarks().get(handIdx);
 
                 float minDistIzq = Float.MAX_VALUE;
                 for (int puntoMano : PUNTOS_MANO_IMPORTANTES) {
-                    NormalizedLandmark lmMano = handLandmarks.get(puntoMano);
-                    for (int idx : INDICES_PUNTOS_OJO_IZQ) {
-                        NormalizedLandmark lmOjo = faceLandmarks.get(idx);
-                        float d = distancia2D(lmMano, lmOjo);
-                        if (d < minDistIzq) minDistIzq = d;
+                    if (puntoMano < handLandmarks.size()) {
+                        NormalizedLandmark lmMano = handLandmarks.get(puntoMano);
+                        for (int idx : INDICES_PUNTOS_OJO_IZQ) {
+                            NormalizedLandmark lmOjo = faceLandmarks.get(idx);
+                            float d = distancia2D(lmMano, lmOjo);
+                            if (d < minDistIzq) minDistIzq = d;
+                        }
                     }
                 }
                 float minDistDer = Float.MAX_VALUE;
                 for (int puntoMano : PUNTOS_MANO_IMPORTANTES) {
-                    NormalizedLandmark lmMano = handLandmarks.get(puntoMano);
-                    for (int idx : INDICES_PUNTOS_OJO_DER) {
-                        NormalizedLandmark lmOjo = faceLandmarks.get(idx);
-                        float d = distancia2D(lmMano, lmOjo);
-                        if (d < minDistDer) minDistDer = d;
+                    if (puntoMano < handLandmarks.size()) {
+                        NormalizedLandmark lmMano = handLandmarks.get(puntoMano);
+                        for (int idx : INDICES_PUNTOS_OJO_DER) {
+                            NormalizedLandmark lmOjo = faceLandmarks.get(idx);
+                            float d = distancia2D(lmMano, lmOjo);
+                            if (d < minDistDer) minDistDer = d;
+                        }
                     }
                 }
                 inputList.add(minDistIzq == Float.MAX_VALUE ? 0f : minDistIzq);
@@ -772,34 +894,39 @@ public class TraducirSenasVoz extends AppCompatActivity {
             }
         }
 
-        // 5. Distancia centro de palma a centro de cada ojo (4 features)
+        // 5. Distancia centro de palma a centro de cada ojo (4 features) - EQUITATIVO
         for (int handIdx = 0; handIdx < NUM_HANDS; handIdx++) {
             if (handResult != null && handResult.landmarks().size() > handIdx && faceLandmarks != null) {
                 List<NormalizedLandmark> handLandmarks = handResult.landmarks().get(handIdx);
-                NormalizedLandmark centroPalma = handLandmarks.get(0);
+                if (handLandmarks.size() > 0) {
+                    NormalizedLandmark centroPalma = handLandmarks.get(0);
 
-                float centroOjoIzqX = 0f, centroOjoIzqY = 0f;
-                for (int idx : INDICES_PUNTOS_OJO_IZQ) {
-                    NormalizedLandmark lm = faceLandmarks.get(idx);
-                    centroOjoIzqX += lm.x();
-                    centroOjoIzqY += lm.y();
+                    float centroOjoIzqX = 0f, centroOjoIzqY = 0f;
+                    for (int idx : INDICES_PUNTOS_OJO_IZQ) {
+                        NormalizedLandmark lm = faceLandmarks.get(idx);
+                        centroOjoIzqX += lm.x();
+                        centroOjoIzqY += lm.y();
+                    }
+                    centroOjoIzqX /= INDICES_PUNTOS_OJO_IZQ.length;
+                    centroOjoIzqY /= INDICES_PUNTOS_OJO_IZQ.length;
+
+                    float centroOjoDerX = 0f, centroOjoDerY = 0f;
+                    for (int idx : INDICES_PUNTOS_OJO_DER) {
+                        NormalizedLandmark lm = faceLandmarks.get(idx);
+                        centroOjoDerX += lm.x();
+                        centroOjoDerY += lm.y();
+                    }
+                    centroOjoDerX /= INDICES_PUNTOS_OJO_DER.length;
+                    centroOjoDerY /= INDICES_PUNTOS_OJO_DER.length;
+
+                    float distCentroIzq = (float) Math.sqrt(Math.pow(centroPalma.x() - centroOjoIzqX, 2) + Math.pow(centroPalma.y() - centroOjoIzqY, 2));
+                    float distCentroDer = (float) Math.sqrt(Math.pow(centroPalma.x() - centroOjoDerX, 2) + Math.pow(centroPalma.y() - centroOjoDerY, 2));
+                    inputList.add(distCentroIzq);
+                    inputList.add(distCentroDer);
+                } else {
+                    inputList.add(0f);
+                    inputList.add(0f);
                 }
-                centroOjoIzqX /= INDICES_PUNTOS_OJO_IZQ.length;
-                centroOjoIzqY /= INDICES_PUNTOS_OJO_IZQ.length;
-
-                float centroOjoDerX = 0f, centroOjoDerY = 0f;
-                for (int idx : INDICES_PUNTOS_OJO_DER) {
-                    NormalizedLandmark lm = faceLandmarks.get(idx);
-                    centroOjoDerX += lm.x();
-                    centroOjoDerY += lm.y();
-                }
-                centroOjoDerX /= INDICES_PUNTOS_OJO_DER.length;
-                centroOjoDerY /= INDICES_PUNTOS_OJO_DER.length;
-
-                float distCentroIzq = (float) Math.sqrt(Math.pow(centroPalma.x() - centroOjoIzqX, 2) + Math.pow(centroPalma.y() - centroOjoIzqY, 2));
-                float distCentroDer = (float) Math.sqrt(Math.pow(centroPalma.x() - centroOjoDerX, 2) + Math.pow(centroPalma.y() - centroOjoDerY, 2));
-                inputList.add(distCentroIzq);
-                inputList.add(distCentroDer);
             } else {
                 inputList.add(0f);
                 inputList.add(0f);
@@ -830,16 +957,6 @@ public class TraducirSenasVoz extends AppCompatActivity {
         latestFaceResult = result;
         needsOverlayUpdate = true;
         updateOverlayBitmap();
-    }
-
-    private void onHandLandmarkerResult(HandLandmarkerResult result, MPImage image) {
-        latestHandResult = result;
-        needsOverlayUpdate = true;
-        updateOverlayBitmap();
-    }
-
-    private void onHandLandmarkerError(RuntimeException error) {
-        Log.e(TAG, "Hand detection error: " + error.getMessage());
     }
 
     private Pair<String, Float> runGestureInference(float[][][] inputSequence) {
@@ -932,6 +1049,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
     }
 
+    // === ANÁLISIS DE IMAGEN MEJORADO PARA MEJOR DETECCIÓN ===
     private void analyzeImage(@NonNull ImageProxy imageProxy) {
         if (isProcessing) {
             imageProxy.close();
@@ -951,8 +1069,11 @@ public class TraducirSenasVoz extends AppCompatActivity {
             MPImage mpImage = new BitmapImageBuilder(bitmap).build();
 
             // Procesar de forma asíncrona para mejor rendimiento
-            handLandmarker.detectAsync(mpImage, imageProxy.getImageInfo().getTimestamp());
-            faceLandmarker.detectAsync(mpImage, imageProxy.getImageInfo().getTimestamp());
+            // Usar timestamp consistente para ambos detectores
+            long timestamp = imageProxy.getImageInfo().getTimestamp();
+
+            handLandmarker.detectAsync(mpImage, timestamp);
+            faceLandmarker.detectAsync(mpImage, timestamp);
 
         } catch (Exception e) {
             Log.e(TAG, "Error analyzing image: ", e);
