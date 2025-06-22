@@ -183,18 +183,18 @@ public class TraducirSenasVoz extends AppCompatActivity {
         // Inicializar paints una sola vez para mejor rendimiento
         landmarkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         landmarkPaint.setColor(Color.RED);
-        landmarkPaint.setStyle(Paint.Style.FILL);
+        landmarkPaint.setStyle(Paint.Style.FILL); //Rellene el borde
         landmarkPaint.setStrokeWidth(6f); // Reducido para mejor rendimiento
 
         connectionPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         connectionPaint.setColor(Color.GREEN);
-        connectionPaint.setStyle(Paint.Style.STROKE);
+        connectionPaint.setStyle(Paint.Style.STROKE); //Solo utilice el borde
         connectionPaint.setStrokeWidth(3f); // Reducido para mejor rendimiento
 
         eyePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         eyePaint.setColor(Color.BLUE);
         eyePaint.setStyle(Paint.Style.FILL);
-        eyePaint.setStrokeWidth(6f);
+        eyePaint.setStrokeWidth(6f); //Grosor de la línea
 
         backgroundPaint = new Paint();
         backgroundPaint.setColor(Color.argb(150, 0, 0, 0));
@@ -218,7 +218,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
         overlayImageView = findViewById(R.id.overlay_image_view);
         previewView = findViewById(R.id.preview_view);
 
-        findViewById(R.id.card_microfono).setOnClickListener(v -> {
+        findViewById(R.id.card_camara).setOnClickListener(v -> {
             isFrontCamera = !isFrontCamera;
             cameraSelector = isFrontCamera
                     ? CameraSelector.DEFAULT_FRONT_CAMERA
@@ -300,7 +300,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
     }
 
     private void resetGestureState() {
-        synchronized (framesBuffer) {
+        synchronized (framesBuffer) { //synchronized: evitar problemas si otro hilo lo está usando al mismo tiempo
             framesBuffer.clear();
         }
         framesValidos = 0;
@@ -320,7 +320,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     .setBaseOptions(baseOptionsBuilder.build())
                     .setRunningMode(RunningMode.LIVE_STREAM)
                     .setNumHands(2)
-                    .setResultListener(this::onHandLandmarkerResult)
+                    .setResultListener(this::onHandLandmarkerResult) //Detecte algo
                     .setErrorListener(this::onHandLandmarkerError)
                     .build();
 
@@ -341,7 +341,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     .setBaseOptions(baseOptionsBuilder.build())
                     .setRunningMode(RunningMode.LIVE_STREAM)
                     .setNumFaces(1)
-                    .setResultListener(this::onFaceLandmarkerResult)
+                    .setResultListener(this::onFaceLandmarkerResult) //Detecte algo
                     .setErrorListener(error -> Log.e(TAG, "FaceLandmarker error: " + error.getMessage()))
                     .build();
 
@@ -357,8 +357,8 @@ public class TraducirSenasVoz extends AppCompatActivity {
         try {
             Log.d(TAG, "Cargando modelo TFLite...");
             Interpreter.Options options = new Interpreter.Options();
-            options.setUseNNAPI(false);
-            options.setNumThreads(2); // Optimización para mejor rendimiento
+            options.setUseNNAPI(false); //no usa la aceleración del hardware
+            options.setNumThreads(2); // Usa 2 hilos para ejecutar el modelo (mejor rendimiento).
 
             tfliteInterpreter = new Interpreter(loadModelFile("modelo_gestos_with_full_features.tflite"), options);
             Log.d(TAG, "Modelo TFLite cargado correctamente");
@@ -373,27 +373,27 @@ public class TraducirSenasVoz extends AppCompatActivity {
     }
 
     private MappedByteBuffer loadModelFile(String modelName) throws IOException {
-        AssetFileDescriptor fileDescriptor = getAssets().openFd(modelName);
+        AssetFileDescriptor fileDescriptor = getAssets().openFd(modelName); //Abre el archivo del modelo desde la carpeta assets
         FileInputStream inputStream = new FileInputStream(fileDescriptor.getFileDescriptor());
-        FileChannel fileChannel = inputStream.getChannel();
+        FileChannel fileChannel = inputStream.getChannel(); //Crea un FileChannel para leer el archivo.
         long startOffset = fileDescriptor.getStartOffset();
-        long declaredLength = fileDescriptor.getDeclaredLength();
-        return fileChannel.map(FileChannel.MapMode.READ_ONLY, startOffset, declaredLength);
+        long declaredLength = fileDescriptor.getDeclaredLength(); //Obtiene el tamaño y la posición del archivo.
+        return fileChannel.map(FileChannel.MapMode.READ_ONLY, startOffset, declaredLength); //Mapea el archivo completo en memoria (modo lectura).
     }
 
     private List<String> loadLabels(String fileName) throws IOException {
         InputStream is = getAssets().open(fileName);
-        BufferedReader reader = new BufferedReader(new InputStreamReader(is));
+        BufferedReader reader = new BufferedReader(new InputStreamReader(is)); //Abre el archivo como un flujo de texto, línea por línea.
         List<String> labelsList = new ArrayList<>();
         String line;
-        while ((line = reader.readLine()) != null) {
-            labelsList.add(line);
+        while ((line = reader.readLine()) != null) { //Lee cada línea del archivo.
+            labelsList.add(line); //Las agrega a la lista labelsList.
         }
         reader.close();
-        return labelsList;
+        return labelsList; //Cierra el archivo y devuelve la lista con todas las etiquetas cargadas.
     }
 
-    private void updateOverlayBitmap() {
+        private void updateOverlayBitmap() {
         long currentTime = System.currentTimeMillis();
 
         // Control de frecuencia de actualización del overlay
@@ -499,31 +499,31 @@ public class TraducirSenasVoz extends AppCompatActivity {
     }
 
     private void processGesture(Canvas canvas, long currentTime) {
-        float[] inputVector = createInputVector(latestHandResult, latestFaceResult);
+        float[] inputVector = createInputVector(latestHandResult, latestFaceResult); //Convierte los datos de los landmarks (manos y cara) en un vector de entrada (los features que el modelo necesita).
 
-        boolean hayManos = (latestHandResult != null && !latestHandResult.landmarks().isEmpty());
+        boolean hayManos = (latestHandResult != null && !latestHandResult.landmarks().isEmpty()); // Solo sigue procesando si hay manos detectadas.
 
-        if (!hayManos && (currentTime - gestureStartTime) > MAX_PROCESSING_TIME_MS) {
+        if (!hayManos && (currentTime - gestureStartTime) > MAX_PROCESSING_TIME_MS) { //i pasa mucho tiempo sin detectar manos, reinicia el estado.
             resetGestureState();
             gestureStartTime = currentTime;
         }
 
         if (hayManos) {
-            framesValidos++;
-            if (ultimoInputVector != null && calcularSimilitud(ultimoInputVector, inputVector) > SIMILITUD_UMBRAL) {
+            framesValidos++; //Va contando cuántos frames seguidos tienen gestos similares (consistencia).
+            if (ultimoInputVector != null && calcularSimilitud(ultimoInputVector, inputVector) > SIMILITUD_UMBRAL) { //Compara el vector actual con el anterior usando calcularSimilitud().
                 framesConsistentes++;
             } else {
                 framesConsistentes = 1;
             }
             ultimoInputVector = inputVector.clone();
         } else {
-            framesValidos = Math.max(0, framesValidos - 2);
+            framesValidos = Math.max(0, framesValidos - 2); //Va bajando el contador si dejan de aparecer manos.
             framesConsistentes = 0;
             ultimoInputVector = null;
         }
 
         if (hayManos) {
-            synchronized (framesBuffer) {
+            synchronized (framesBuffer) { //Guarda los últimos vectores en una lista circular (framesBuffer) para crear la secuencia que el modelo necesita.
                 if (framesBuffer.size() == MAX_FRAMES) {
                     framesBuffer.pollFirst();
                 }
@@ -533,8 +533,8 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
         // Procesar gesto si se cumplen las condiciones
         if (framesBuffer.size() == MAX_FRAMES &&
-                framesValidos >= MIN_FRAMES_VALIDOS &&
-                framesConsistentes >= MIN_FRAMES_CONSISTENTES) {
+                framesValidos >= MIN_FRAMES_VALIDOS && //Hay suficientes frames acumulados.
+                framesConsistentes >= MIN_FRAMES_CONSISTENTES) { //Hay suficiente consistencia.
 
             if (!tts.isSpeaking()) {
                 try {
@@ -543,7 +543,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     String detectedGesture = result.first;
                     float maxConfidence = result.second;
 
-                    if (maxConfidence >= UMBRAL_MINIMO_CONFIANZA && isConsistentGesture(detectedGesture)) {
+                    if (maxConfidence >= UMBRAL_MINIMO_CONFIANZA && isConsistentGesture(detectedGesture)) { //Si la confianza es suficiente y el gesto es consistente, lo acepta.
                         if (!detectedGesture.equals(previousGesture)) {
                             speak(detectedGesture);
                             previousGesture = detectedGesture;

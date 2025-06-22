@@ -35,9 +35,8 @@
         android:layout_alignParentTop="true"
         android:layout_alignParentStart="true"/>
 
-    <!-- BOTÓN PRINCIPAL VERDE PARA TRADUCIR (ANTES era btn_switch_camera) -->
     <androidx.cardview.widget.CardView
-        android:id="@+id/card_microfono"
+        android:id="@+id/card_camara"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
