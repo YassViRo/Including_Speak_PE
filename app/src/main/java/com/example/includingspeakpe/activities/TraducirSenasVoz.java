@@ -228,9 +228,6 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
         findViewById(R.id.card_regresar).setOnClickListener(v -> finish());
 
-        ImageView btnAtras = findViewById(R.id.btn_atras);
-        btnAtras.setOnClickListener(v -> finish());
-
         initializeTTS();
 
         // Usar ejecutores optimizados
@@ -283,14 +280,12 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
                     @Override
                     public void onDone(String utteranceId) {
-                        if (isFinishing() || isDestroyed()) return;
                         Log.d(TAG, "TTS completado: " + utteranceId);
                         runOnUiThread(() -> resetGestureState());
                     }
 
                     @Override
                     public void onError(String utteranceId) {
-                        if (isFinishing() || isDestroyed()) return;
                         Log.e(TAG, "Error en TTS: " + utteranceId);
                         runOnUiThread(() -> Toast.makeText(TraducirSenasVoz.this, "Error en TTS", Toast.LENGTH_SHORT).show());
                     }
@@ -327,7 +322,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     // === CONFIGURACIÓN ULTRA SENSIBLE PARA DETECCIÓN PRECISA ===
                     .setMinHandDetectionConfidence(0.5f)  // 0.3 MUY SENSIBLE: Detecta manos incluso con poca confianza
                     .setMinHandPresenceConfidence(0.5f)   // 0.2 ULTRA SENSIBLE: Mantiene tracking persistente
-                    .setMinTrackingConfidence(0.3f)       // 0.1 MÁXIMA PERSISTENCIA: No pierde las manos fácilmente
+                    .setMinTrackingConfidence(0.2f)       // 0.1 MÁXIMA PERSISTENCIA: No pierde las manos fácilmente
 
                     .setResultListener(this::onHandLandmarkerResult)
                     .setErrorListener(this::onHandLandmarkerError)
@@ -1141,8 +1136,8 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        super.onDestroy();
         if (tts != null) {
-            tts.setOnUtteranceProgressListener(null); // <- Para evitar crash por callbacks tardíos
             tts.stop();
             tts.shutdown();
         }
@@ -1159,11 +1154,10 @@ public class TraducirSenasVoz extends AppCompatActivity {
             overlayBitmap.recycle();
         }
         if (cameraExecutor != null) {
-            cameraExecutor.shutdownNow();   // <- shutdownNow, NO solo shutdown
+            cameraExecutor.shutdown();
         }
         if (overlayExecutor != null) {
-            overlayExecutor.shutdownNow();  // <- shutdownNow, NO solo shutdown
+            overlayExecutor.shutdown();
         }
-        super.onDestroy();
     }
 }

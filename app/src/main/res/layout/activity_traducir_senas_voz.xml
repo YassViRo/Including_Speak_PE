@@ -6,20 +6,6 @@
     android:layout_height="match_parent"
     android:background="#FFFFFF"
     tools:context=".activities.TraducirSenasVoz">
-
-    <!-- Botón atrás, arriba a la izquierda -->
-    <ImageView
-        android:id="@+id/btn_atras"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="16dp"
-        android:src="@drawable/ic_atras"
-        android:contentDescription="@string/volver_atras"
-        android:clickable="true"
-        android:focusable="true"
-        android:background="#CCCCCC"
-        android:layout_gravity="start|top" />
     <!-- O usa left|top si prefieres compatibilidad con APIS viejas -->
 
     <androidx.camera.view.PreviewView
@@ -35,6 +21,7 @@
         android:layout_alignParentTop="true"
         android:layout_alignParentStart="true"/>
 
+    <!-- BOTÓN PRINCIPAL VERDE PARA TRADUCIR (ANTES era btn_switch_camera) -->
     <androidx.cardview.widget.CardView
         android:id="@+id/card_camara"
         android:layout_width="match_parent"
