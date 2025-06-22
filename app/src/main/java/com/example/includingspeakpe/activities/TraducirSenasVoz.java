@@ -283,12 +283,14 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
                     @Override
                     public void onDone(String utteranceId) {
+                        if (isFinishing() || isDestroyed()) return;
                         Log.d(TAG, "TTS completado: " + utteranceId);
                         runOnUiThread(() -> resetGestureState());
                     }
 
                     @Override
                     public void onError(String utteranceId) {
+                        if (isFinishing() || isDestroyed()) return;
                         Log.e(TAG, "Error en TTS: " + utteranceId);
                         runOnUiThread(() -> Toast.makeText(TraducirSenasVoz.this, "Error en TTS", Toast.LENGTH_SHORT).show());
                     }
@@ -1139,8 +1141,8 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        super.onDestroy();
         if (tts != null) {
+            tts.setOnUtteranceProgressListener(null); // <- Para evitar crash por callbacks tardíos
             tts.stop();
             tts.shutdown();
         }
@@ -1157,10 +1159,11 @@ public class TraducirSenasVoz extends AppCompatActivity {
             overlayBitmap.recycle();
         }
         if (cameraExecutor != null) {
-            cameraExecutor.shutdown();
+            cameraExecutor.shutdownNow();   // <- shutdownNow, NO solo shutdown
         }
         if (overlayExecutor != null) {
-            overlayExecutor.shutdown();
+            overlayExecutor.shutdownNow();  // <- shutdownNow, NO solo shutdown
         }
+        super.onDestroy();
     }
 }
