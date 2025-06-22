@@ -50,7 +50,7 @@
         android:id="@+id/frase_text"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Tu frase aquí"
+        android:text=""
         android:textSize="22sp"
         android:textColor="#FFFFFF"
         android:gravity="center"

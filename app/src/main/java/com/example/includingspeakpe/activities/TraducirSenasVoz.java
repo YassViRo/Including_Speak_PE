@@ -20,6 +20,8 @@ import android.util.Pair;
 import android.util.Size;
 import android.speech.tts.UtteranceProgressListener;
 import java.util.Set;
+
+import android.view.View;
 import android.widget.ImageView;
 import android.widget.Toast;
 
@@ -31,6 +33,7 @@ import androidx.camera.core.ImageProxy;
 import androidx.camera.core.Preview;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.view.PreviewView;
+import androidx.cardview.widget.CardView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
@@ -89,6 +92,8 @@ public class TraducirSenasVoz extends AppCompatActivity {
     private static final int TARGET_WIDTH = 640;
     private static final int TARGET_HEIGHT = 480;
 
+    private ImageView btnOjo;
+
     // === Detección de landmarks ===
     private HandLandmarker handLandmarker; //Detector de manos
     private FaceLandmarker faceLandmarker; //Detector de cara
@@ -102,6 +107,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
     private Bitmap overlayBitmap; //Imagen sobre la que se dibuja el overlay
     private Canvas overlayCanvas; //Herramienta para dibujar en el overlayBitmap
     private final Object bitmapLock = new Object(); //Protege el acceso al overlayBitmap para evitar conflictos entre hilos
+    private volatile boolean isCameraSwitching = false;
 
     // === Control de rendimiento ===
     private final AtomicLong lastOverlayUpdate = new AtomicLong(0); //Último momento en que se dibujó el overlay
@@ -216,17 +222,70 @@ public class TraducirSenasVoz extends AppCompatActivity {
         setContentView(R.layout.activity_traducir_senas_voz);
 
         overlayImageView = findViewById(R.id.overlay_image_view);
+        btnOjo = findViewById(R.id.btn_ojo);
+        final CardView cardCamara = findViewById(R.id.card_camara);
+        final CardView cardRegresar = findViewById(R.id.card_regresar);
+
+        btnOjo.setOnClickListener(v -> {
+            // Si están visibles, los oculto. Si no, los muestro.
+            int visibility = (cardCamara.getVisibility() == View.VISIBLE) ? View.GONE : View.VISIBLE;
+            cardCamara.setVisibility(visibility);
+            cardRegresar.setVisibility(visibility);
+        });
         previewView = findViewById(R.id.preview_view);
 
         findViewById(R.id.card_camara).setOnClickListener(v -> {
+            // Evitar múltiples cambios simultáneos de cámara
+            if (isCameraSwitching) {
+                Log.d(TAG, "Cambio de cámara ya en progreso, ignorando...");
+                return;
+            }
+
+            isCameraSwitching = true;
+
+            // Limpiar recursos actuales antes del cambio
+            try {
+                if (handLandmarker != null) {
+                    handLandmarker.close();
+                    handLandmarker = null;
+                }
+                if (faceLandmarker != null) {
+                    faceLandmarker.close();
+                    faceLandmarker = null;
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Error limpiando detectores antes del cambio: " + e.getMessage());
+            }
+
             isFrontCamera = !isFrontCamera;
             cameraSelector = isFrontCamera
                     ? CameraSelector.DEFAULT_FRONT_CAMERA
                     : CameraSelector.DEFAULT_BACK_CAMERA;
-            startCamera();
+
+            // Reinicializar detectores y cámara
+            initializeHandLandmarker();
+            initializeFaceLandmarker();
+
+            // Permitir nuevos cambios después de un breve delay
+            overlayExecutor.execute(() -> {
+                try {
+                    Thread.sleep(500); // Esperar medio segundo
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                isCameraSwitching = false;
+            });
         });
 
-        findViewById(R.id.card_regresar).setOnClickListener(v -> finish());
+        findViewById(R.id.card_regresar).setOnClickListener(v -> {
+            // Detener TTS inmediatamente antes de cerrar
+            if (tts != null) {
+                tts.stop();
+            }
+            // Resetear estado para evitar procesamiento adicional
+            resetGestureState();
+            finish();
+        });
 
         initializeTTS();
 
@@ -281,13 +340,31 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     @Override
                     public void onDone(String utteranceId) {
                         Log.d(TAG, "TTS completado: " + utteranceId);
-                        runOnUiThread(() -> resetGestureState());
+                        // Verificar si la actividad aún existe antes de ejecutar en UI thread
+                        if (!isFinishing() && !isDestroyed()) {
+                            runOnUiThread(() -> {
+                                try {
+                                    resetGestureState();
+                                } catch (Exception e) {
+                                    Log.e(TAG, "Error en onDone callback: " + e.getMessage());
+                                }
+                            });
+                        }
                     }
 
                     @Override
                     public void onError(String utteranceId) {
                         Log.e(TAG, "Error en TTS: " + utteranceId);
-                        runOnUiThread(() -> Toast.makeText(TraducirSenasVoz.this, "Error en TTS", Toast.LENGTH_SHORT).show());
+                        // Verificar si la actividad aún existe antes de ejecutar en UI thread
+                        if (!isFinishing() && !isDestroyed()) {
+                            runOnUiThread(() -> {
+                                try {
+                                    Toast.makeText(TraducirSenasVoz.this, "Error en TTS", Toast.LENGTH_SHORT).show();
+                                } catch (Exception e) {
+                                    Log.e(TAG, "Error mostrando toast: " + e.getMessage());
+                                }
+                            });
+                        }
                     }
                 });
             } else {
@@ -310,6 +387,12 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
     // === DETECTOR DE MANOS MEJORADO PARA MÁXIMA PRECISIÓN ===
     private void initializeHandLandmarker() {
+        // No inicializar si la actividad se está cerrando
+        if (isFinishing() || isDestroyed()) {
+            Log.d(TAG, "Actividad cerrándose, cancelando inicialización de HandLandmarker");
+            return;
+        }
+
         try {
             BaseOptions.Builder baseOptionsBuilder = BaseOptions.builder()
                     .setModelAssetPath("hand_landmarker.task");
@@ -317,52 +400,52 @@ public class TraducirSenasVoz extends AppCompatActivity {
             HandLandmarker.HandLandmarkerOptions options = HandLandmarker.HandLandmarkerOptions.builder()
                     .setBaseOptions(baseOptionsBuilder.build())
                     .setRunningMode(RunningMode.LIVE_STREAM)
-                    .setNumHands(2) // Detectar exactamente 2 manos
-
-                    // === CONFIGURACIÓN ULTRA SENSIBLE PARA DETECCIÓN PRECISA ===
-                    .setMinHandDetectionConfidence(0.5f)  // 0.3 MUY SENSIBLE: Detecta manos incluso con poca confianza
-                    .setMinHandPresenceConfidence(0.5f)   // 0.2 ULTRA SENSIBLE: Mantiene tracking persistente
-                    .setMinTrackingConfidence(0.2f)       // 0.1 MÁXIMA PERSISTENCIA: No pierde las manos fácilmente
-
+                    .setNumHands(2)
+                    .setMinHandDetectionConfidence(0.5f)
+                    .setMinHandPresenceConfidence(0.5f)
+                    .setMinTrackingConfidence(0.2f)
                     .setResultListener(this::onHandLandmarkerResult)
                     .setErrorListener(this::onHandLandmarkerError)
                     .build();
 
             handLandmarker = HandLandmarker.createFromOptions(this, options);
 
-            Log.d(TAG, "HandLandmarker inicializado con configuración ultra-precisa:");
-            Log.d(TAG, "- Detección: 0.3 (muy sensible)");
-            Log.d(TAG, "- Presencia: 0.2 (ultra sensible)");
-            Log.d(TAG, "- Tracking: 0.1 (máxima persistencia)");
+            Log.d(TAG, "HandLandmarker inicializado correctamente");
 
-            startCamera();
+            // Solo iniciar cámara si no se está cerrando la actividad
+            if (!isFinishing() && !isDestroyed()) {
+                startCamera();
+            }
+
         } catch (Exception e) {
             Log.e(TAG, "Error initializing HandLandmarker: ", e);
-            Toast.makeText(this, "Error initializing hand detection", Toast.LENGTH_SHORT).show();
+            if (!isFinishing() && !isDestroyed()) {
+                Toast.makeText(this, "Error initializing hand detection", Toast.LENGTH_SHORT).show();
+            }
         }
     }
 
     // === CALLBACK MEJORADO PARA MANEJO EQUITATIVO DE AMBAS MANOS ===
     private void onHandLandmarkerResult(HandLandmarkerResult result, MPImage image) {
-        // Validar que el resultado sea válido
+        // No procesar si la actividad se está cerrando
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+
         if (result == null) {
             Log.w(TAG, "Resultado de manos nulo recibido");
             return;
         }
 
-        // Procesar resultado con prioridad equitativa para ambas manos
         if (result.landmarks().isEmpty()) {
-            // No hay manos detectadas - mantener último resultado válido por un tiempo
             Log.d(TAG, "No se detectaron manos en este frame");
         } else {
-            // Manos detectadas - procesar con igual prioridad
             int numManos = result.landmarks().size();
             Log.d(TAG, "Detectadas " + numManos + " mano(s) con igual prioridad");
 
-            // Validar calidad de landmarks para cada mano
             for (int i = 0; i < numManos; i++) {
                 List<NormalizedLandmark> landmarks = result.landmarks().get(i);
-                if (landmarks.size() == 21) { // Verificar que tenga todos los landmarks
+                if (landmarks.size() == 21) {
                     Log.d(TAG, "Mano " + (i+1) + ": 21 landmarks válidos detectados");
                 } else {
                     Log.w(TAG, "Mano " + (i+1) + ": landmarks incompletos (" + landmarks.size() + "/21)");
@@ -370,7 +453,6 @@ public class TraducirSenasVoz extends AppCompatActivity {
             }
         }
 
-        // Actualizar resultado global
         latestHandResult = result;
         needsOverlayUpdate = true;
         updateOverlayBitmap();
@@ -385,6 +467,12 @@ public class TraducirSenasVoz extends AppCompatActivity {
     }
 
     private void initializeFaceLandmarker() {
+        // No inicializar si la actividad se está cerrando
+        if (isFinishing() || isDestroyed()) {
+            Log.d(TAG, "Actividad cerrándose, cancelando inicialización de FaceLandmarker");
+            return;
+        }
+
         try {
             BaseOptions.Builder baseOptionsBuilder = BaseOptions.builder()
                     .setModelAssetPath("face_landmarker.task");
@@ -393,15 +481,22 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     .setBaseOptions(baseOptionsBuilder.build())
                     .setRunningMode(RunningMode.LIVE_STREAM)
                     .setNumFaces(1)
-                    .setResultListener(this::onFaceLandmarkerResult) //Detecte algo
-                    .setErrorListener(error -> Log.e(TAG, "FaceLandmarker error: " + error.getMessage()))
+                    .setResultListener(this::onFaceLandmarkerResult)
+                    .setErrorListener(error -> {
+                        if (!isFinishing() && !isDestroyed()) {
+                            Log.e(TAG, "FaceLandmarker error: " + error.getMessage());
+                        }
+                    })
                     .build();
 
             faceLandmarker = FaceLandmarker.createFromOptions(this, options);
             Log.d(TAG, "FaceLandmarker cargado correctamente");
+
         } catch (Exception e) {
             Log.e(TAG, "Error initializing FaceLandmarker: ", e);
-            Toast.makeText(this, "Error initializing face detection", Toast.LENGTH_SHORT).show();
+            if (!isFinishing() && !isDestroyed()) {
+                Toast.makeText(this, "Error initializing face detection", Toast.LENGTH_SHORT).show();
+            }
         }
     }
 
@@ -746,13 +841,23 @@ public class TraducirSenasVoz extends AppCompatActivity {
     }
 
     private void speak(String text) {
-        if (tts != null && text != null && text.length() > 1) {
-            tts.stop();
-            String processedText = preprocessTextForTTS(text);
-            Bundle params = new Bundle();
-            params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "gesture_" + System.currentTimeMillis());
+        // Verificar que la actividad no se esté cerrando
+        if (isFinishing() || isDestroyed()) {
+            Log.d(TAG, "Actividad cerrándose, cancelando TTS");
+            return;
+        }
 
-            tts.speak(processedText, TextToSpeech.QUEUE_FLUSH, params, null);
+        if (tts != null && text != null && text.length() > 1) {
+            try {
+                tts.stop();
+                String processedText = preprocessTextForTTS(text);
+                Bundle params = new Bundle();
+                params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "gesture_" + System.currentTimeMillis());
+
+                tts.speak(processedText, TextToSpeech.QUEUE_FLUSH, params, null);
+            } catch (Exception e) {
+                Log.e(TAG, "Error en speak(): " + e.getMessage());
+            }
         }
     }
 
@@ -951,6 +1056,11 @@ public class TraducirSenasVoz extends AppCompatActivity {
     }
 
     private void onFaceLandmarkerResult(FaceLandmarkerResult result, MPImage image) {
+        // No procesar si la actividad se está cerrando
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+
         latestFaceResult = result;
         needsOverlayUpdate = true;
         updateOverlayBitmap();
@@ -973,11 +1083,23 @@ public class TraducirSenasVoz extends AppCompatActivity {
     }
 
     private void startCamera() {
+        // No iniciar cámara si la actividad se está cerrando
+        if (isFinishing() || isDestroyed()) {
+            Log.d(TAG, "Actividad cerrándose, cancelando inicio de cámara");
+            return;
+        }
+
         ListenableFuture<ProcessCameraProvider> cameraProviderFuture =
                 ProcessCameraProvider.getInstance(this);
 
         cameraProviderFuture.addListener(() -> {
             try {
+                // Verificar nuevamente si la actividad sigue activa
+                if (isFinishing() || isDestroyed()) {
+                    Log.d(TAG, "Actividad cerrada durante inicialización de cámara");
+                    return;
+                }
+
                 ProcessCameraProvider cameraProvider = cameraProviderFuture.get();
 
                 Preview preview = new Preview.Builder()
@@ -993,11 +1115,20 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
                 imageAnalysis.setAnalyzer(cameraExecutor, this::analyzeImage);
 
-                cameraProvider.unbindAll();
+                // Limpiar bindings anteriores de forma segura
+                try {
+                    cameraProvider.unbindAll();
+                } catch (Exception e) {
+                    Log.e(TAG, "Error unbinding camera: " + e.getMessage());
+                }
+
                 cameraProvider.bindToLifecycle(this, cameraSelector, preview, imageAnalysis);
+                Log.d(TAG, "Cámara iniciada correctamente");
 
             } catch (ExecutionException | InterruptedException e) {
                 Log.e(TAG, "Error starting camera: ", e);
+            } catch (Exception e) {
+                Log.e(TAG, "Error inesperado en startCamera: ", e);
             }
         }, ContextCompat.getMainExecutor(this));
     }
@@ -1048,7 +1179,8 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
     // === ANÁLISIS DE IMAGEN MEJORADO PARA MEJOR DETECCIÓN ===
     private void analyzeImage(@NonNull ImageProxy imageProxy) {
-        if (isProcessing) {
+        // No procesar si la actividad se está cerrando o ya hay procesamiento
+        if (isProcessing || isFinishing() || isDestroyed()) {
             imageProxy.close();
             return;
         }
@@ -1065,12 +1197,15 @@ public class TraducirSenasVoz extends AppCompatActivity {
             latestBitmap = bitmap;
             MPImage mpImage = new BitmapImageBuilder(bitmap).build();
 
-            // Procesar de forma asíncrona para mejor rendimiento
-            // Usar timestamp consistente para ambos detectores
             long timestamp = imageProxy.getImageInfo().getTimestamp();
 
-            handLandmarker.detectAsync(mpImage, timestamp);
-            faceLandmarker.detectAsync(mpImage, timestamp);
+            // Solo procesar si los detectores están disponibles y la actividad activa
+            if (handLandmarker != null && !isFinishing() && !isDestroyed()) {
+                handLandmarker.detectAsync(mpImage, timestamp);
+            }
+            if (faceLandmarker != null && !isFinishing() && !isDestroyed()) {
+                faceLandmarker.detectAsync(mpImage, timestamp);
+            }
 
         } catch (Exception e) {
             Log.e(TAG, "Error analyzing image: ", e);
@@ -1136,28 +1271,64 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        super.onDestroy();
+        Log.d(TAG, "Iniciando destrucción de actividad...");
+
+        // Detener TTS inmediatamente y de forma segura
         if (tts != null) {
-            tts.stop();
-            tts.shutdown();
+            try {
+                if (tts.isSpeaking()) {
+                    tts.stop();
+                }
+                tts.shutdown();
+                tts = null;
+            } catch (Exception e) {
+                Log.e(TAG, "Error cerrando TTS: " + e.getMessage());
+            }
         }
+
+        // Limpiar recursos de ML
         if (tfliteInterpreter != null) {
-            tfliteInterpreter.close();
+            try {
+                tfliteInterpreter.close();
+            } catch (Exception e) {
+                Log.e(TAG, "Error cerrando TFLite: " + e.getMessage());
+            }
         }
+
         if (handLandmarker != null) {
-            handLandmarker.close();
+            try {
+                handLandmarker.close();
+            } catch (Exception e) {
+                Log.e(TAG, "Error cerrando HandLandmarker: " + e.getMessage());
+            }
         }
+
         if (faceLandmarker != null) {
-            faceLandmarker.close();
+            try {
+                faceLandmarker.close();
+            } catch (Exception e) {
+                Log.e(TAG, "Error cerrando FaceLandmarker: " + e.getMessage());
+            }
         }
+
+        // Limpiar bitmaps de forma segura
         if (overlayBitmap != null && !overlayBitmap.isRecycled()) {
-            overlayBitmap.recycle();
+            try {
+                overlayBitmap.recycle();
+            } catch (Exception e) {
+                Log.e(TAG, "Error reciclando bitmap: " + e.getMessage());
+            }
         }
+
+        // Cerrar ejecutores
         if (cameraExecutor != null) {
             cameraExecutor.shutdown();
         }
         if (overlayExecutor != null) {
             overlayExecutor.shutdown();
         }
+
+        super.onDestroy();
+        Log.d(TAG, "Actividad destruida correctamente");
     }
 }

@@ -163,7 +163,7 @@ public class TraducirVozSenas extends AppCompatActivity {
         if (videosPorReproducir.isEmpty()) {
             labelPalabraActual.setVisibility(View.GONE);
             if (fraseReconocidaCompleta.equals("No se encontraron señas.") || fraseReconocidaCompleta.trim().isEmpty()) {
-                fraseText.setText("Palabra/Frase no encontrada");
+                fraseText.setText("Palabra no encontrada");
             } else {
                 fraseText.setText("¡Traducción completada con éxito!");
             }
