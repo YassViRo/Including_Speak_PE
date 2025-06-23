@@ -690,42 +690,48 @@ public class TraducirSenasVoz extends AppCompatActivity {
     }
 
     private void processGesture(Canvas canvas, long currentTime) {
-        float[] inputVector = createInputVector(latestHandResult, latestFaceResult); //Convierte los datos de los landmarks (manos y cara) en un vector de entrada (los features que el modelo necesita).
+        float[] inputVector = createInputVector(latestHandResult, latestFaceResult);
 
-        boolean hayManos = (latestHandResult != null && !latestHandResult.landmarks().isEmpty()); // Solo sigue procesando si hay manos detectadas.
+        // === SOLO PROCESA SI HAY MANOS Y CARA DETECTADAS ===
+        boolean hayManos = (latestHandResult != null && !latestHandResult.landmarks().isEmpty());
+        boolean hayCara = (latestFaceResult != null &&
+                latestFaceResult.faceLandmarks() != null &&
+                !latestFaceResult.faceLandmarks().isEmpty());
 
-        if (!hayManos && (currentTime - gestureStartTime) > MAX_PROCESSING_TIME_MS) { //i pasa mucho tiempo sin detectar manos, reinicia el estado.
+        boolean manosYcara = hayManos && hayCara;
+
+        // Si no hay ambos por mucho tiempo, reinicia el estado
+        if (!manosYcara && (currentTime - gestureStartTime) > MAX_PROCESSING_TIME_MS) {
             resetGestureState();
             gestureStartTime = currentTime;
         }
 
-        if (hayManos) {
-            framesValidos++; //Va contando cuántos frames seguidos tienen gestos similares (consistencia).
-            if (ultimoInputVector != null && calcularSimilitud(ultimoInputVector, inputVector) > SIMILITUD_UMBRAL) { //Compara el vector actual con el anterior usando calcularSimilitud().
+        if (manosYcara) {
+            framesValidos++;
+            if (ultimoInputVector != null && calcularSimilitud(ultimoInputVector, inputVector) > SIMILITUD_UMBRAL) {
                 framesConsistentes++;
             } else {
                 framesConsistentes = 1;
             }
             ultimoInputVector = inputVector.clone();
-        } else {
-            framesValidos = Math.max(0, framesValidos - 2); //Va bajando el contador si dejan de aparecer manos.
-            framesConsistentes = 0;
-            ultimoInputVector = null;
-        }
 
-        if (hayManos) {
-            synchronized (framesBuffer) { //Guarda los últimos vectores en una lista circular (framesBuffer) para crear la secuencia que el modelo necesita.
+            // Solo guardar en el buffer si hay ambos
+            synchronized (framesBuffer) {
                 if (framesBuffer.size() == MAX_FRAMES) {
                     framesBuffer.pollFirst();
                 }
                 framesBuffer.addLast(inputVector);
             }
+        } else {
+            framesValidos = Math.max(0, framesValidos - 2);
+            framesConsistentes = 0;
+            ultimoInputVector = null;
         }
 
         // Procesar gesto si se cumplen las condiciones
         if (framesBuffer.size() == MAX_FRAMES &&
-                framesValidos >= MIN_FRAMES_VALIDOS && //Hay suficientes frames acumulados.
-                framesConsistentes >= MIN_FRAMES_CONSISTENTES) { //Hay suficiente consistencia.
+                framesValidos >= MIN_FRAMES_VALIDOS &&
+                framesConsistentes >= MIN_FRAMES_CONSISTENTES) {
 
             if (!tts.isSpeaking()) {
                 try {
@@ -734,13 +740,12 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     String detectedGesture = result.first;
                     float maxConfidence = result.second;
 
-                    if (maxConfidence >= UMBRAL_MINIMO_CONFIANZA && isConsistentGesture(detectedGesture)) { //Si la confianza es suficiente y el gesto es consistente, lo acepta.
+                    if (maxConfidence >= UMBRAL_MINIMO_CONFIANZA && isConsistentGesture(detectedGesture)) {
                         if (!detectedGesture.equals(previousGesture)) {
                             speak(detectedGesture);
                             previousGesture = detectedGesture;
                             registrarTraduccion("senas_a_voz", detectedGesture, detectedGesture);
                         }
-
                         lastGesture = detectedGesture;
                         lastGestureTime = currentTime;
                     }
