@@ -98,13 +98,42 @@ public class TraducirVozSenas extends AppCompatActivity {
                 }
             }
             if (palabras.isEmpty()) palabras.add("No hay palabras.");
-            // Ordenar alfabéticamente si quieres
-            java.util.Collections.sort(palabras);
 
-            // Mostrar en un AlertDialog
+            // Agrupar por primera letra
+            java.util.Map<Character, ArrayList<String>> mapaLetras = new java.util.TreeMap<>();
+            for (String palabra : palabras) {
+                if (palabra.isEmpty()) continue;
+                char c = Character.toUpperCase(palabra.charAt(0));
+                if (!Character.isLetter(c)) c = '#'; // No letra
+                if (!mapaLetras.containsKey(c)) mapaLetras.put(c, new ArrayList<>());
+                mapaLetras.get(c).add(palabra);
+            }
+
+            // Mostrar primer diálogo: letras disponibles
+            final String[] letras = new String[mapaLetras.size()];
+            int i = 0;
+            for (Character c : mapaLetras.keySet()) {
+                letras[i++] = String.valueOf(c);
+            }
+
+            // Para poder llamar al mismo método desde dentro
+            TraducirVozSenas activity = this;
+
             new androidx.appcompat.app.AlertDialog.Builder(this)
-                    .setTitle("Palabras disponibles")
-                    .setItems(palabras.toArray(new String[0]), null)
+                    .setTitle("Mostrar palabras que inician con...")
+                    .setItems(letras, (dialog, which) -> {
+                        String letraSeleccionada = letras[which];
+                        ArrayList<String> palabrasDeLetra = mapaLetras.get(letraSeleccionada.charAt(0));
+                        if (palabrasDeLetra == null) palabrasDeLetra = new ArrayList<>();
+                        java.util.Collections.sort(palabrasDeLetra);
+
+                        new androidx.appcompat.app.AlertDialog.Builder(activity)
+                                .setTitle("Palabras con la letra '" + letraSeleccionada + "'")
+                                .setItems(palabrasDeLetra.toArray(new String[0]), null)
+                                .setPositiveButton("Cerrar", null)
+                                .setNegativeButton("Regresar", (d, w) -> activity.mostrarListaDePalabras())
+                                .show();
+                    })
                     .setPositiveButton("Cerrar", null)
                     .show();
 
@@ -112,6 +141,7 @@ public class TraducirVozSenas extends AppCompatActivity {
             Toast.makeText(this, "No se pudieron cargar las palabras.", Toast.LENGTH_SHORT).show();
         }
     }
+
 
     // Función que elimina acentos/tildes de los textos reconocidos para hacer coincidir con los archivos de los videos
     public static String quitarTildes(String input) {
