@@ -94,9 +94,16 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
     private ImageView btnOjo;
 
-    // === Detección de landmarks ===
+    // === Detección de landmarks MEJORADA ===
     private HandLandmarker handLandmarker; //Detector de manos
     private FaceLandmarker faceLandmarker; //Detector de cara
+
+    // === NUEVAS VARIABLES PARA DETECCIÓN ROBUSTA ===
+    private volatile int consecutiveHandLosses = 0;
+    private static final int MAX_HAND_LOSSES = 3;
+    private volatile long lastHandDetectionTime = 0;
+    private static final long HAND_DETECTION_TIMEOUT_MS = 1000;
+    private volatile boolean isRetryingHandDetection = false;
 
     private volatile HandLandmarkerResult latestHandResult; //Última detección de manos (landmarks)
     private volatile FaceLandmarkerResult latestFaceResult; //Última detección de cara (landmarks)
@@ -234,6 +241,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
         });
         previewView = findViewById(R.id.preview_view);
 
+        // === CAMBIO DE CÁMARA CON TRY-CATCH MEJORADO ===
         findViewById(R.id.card_camara).setOnClickListener(v -> {
             // Evitar múltiples cambios simultáneos de cámara
             if (isCameraSwitching) {
@@ -243,38 +251,75 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
             isCameraSwitching = true;
 
-            // Limpiar recursos actuales antes del cambio
             try {
-                if (handLandmarker != null) {
-                    handLandmarker.close();
-                    handLandmarker = null;
-                }
-                if (faceLandmarker != null) {
-                    faceLandmarker.close();
-                    faceLandmarker = null;
-                }
-            } catch (Exception e) {
-                Log.e(TAG, "Error limpiando detectores antes del cambio: " + e.getMessage());
-            }
+                Log.d(TAG, "Iniciando cambio de cámara...");
 
-            isFrontCamera = !isFrontCamera;
-            cameraSelector = isFrontCamera
-                    ? CameraSelector.DEFAULT_FRONT_CAMERA
-                    : CameraSelector.DEFAULT_BACK_CAMERA;
-
-            // Reinicializar detectores y cámara
-            initializeHandLandmarker();
-            initializeFaceLandmarker();
-
-            // Permitir nuevos cambios después de un breve delay
-            overlayExecutor.execute(() -> {
+                // Limpiar recursos actuales antes del cambio
                 try {
-                    Thread.sleep(500); // Esperar medio segundo
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
+                    if (handLandmarker != null) {
+                        handLandmarker.close();
+                        handLandmarker = null;
+                        Log.d(TAG, "HandLandmarker cerrado correctamente");
+                    }
+                    if (faceLandmarker != null) {
+                        faceLandmarker.close();
+                        faceLandmarker = null;
+                        Log.d(TAG, "FaceLandmarker cerrado correctamente");
+                    }
+                } catch (Exception e) {
+                    Log.e(TAG, "Error limpiando detectores: " + e.getMessage(), e);
                 }
-                isCameraSwitching = false;
-            });
+
+                // Cambiar selector de cámara
+                try {
+                    isFrontCamera = !isFrontCamera;
+                    cameraSelector = isFrontCamera
+                            ? CameraSelector.DEFAULT_FRONT_CAMERA
+                            : CameraSelector.DEFAULT_BACK_CAMERA;
+                    Log.d(TAG, "Cámara cambiada a: " + (isFrontCamera ? "frontal" : "trasera"));
+                } catch (Exception e) {
+                    Log.e(TAG, "Error cambiando selector de cámara: " + e.getMessage(), e);
+                    // Revertir el cambio si hay error
+                    isFrontCamera = !isFrontCamera;
+                    cameraSelector = isFrontCamera
+                            ? CameraSelector.DEFAULT_FRONT_CAMERA
+                            : CameraSelector.DEFAULT_BACK_CAMERA;
+                }
+
+                // Reinicializar detectores y cámara con manejo de errores
+                try {
+                    initializeHandLandmarkerRobust();
+                    initializeFaceLandmarker();
+                    Log.d(TAG, "Detectores reinicializados correctamente");
+                } catch (Exception e) {
+                    Log.e(TAG, "Error reinicializando detectores: " + e.getMessage(), e);
+                    // Intentar reinicializar con configuración por defecto
+                    try {
+                        Thread.sleep(200);
+                        initializeHandLandmarkerRobust();
+                        initializeFaceLandmarker();
+                    } catch (Exception retryException) {
+                        Log.e(TAG, "Error en reintento de inicialización: " + retryException.getMessage(), retryException);
+                        runOnUiThread(() -> Toast.makeText(this, "Error cambiando cámara", Toast.LENGTH_SHORT).show());
+                    }
+                }
+
+            } catch (Exception e) {
+                Log.e(TAG, "Error general en cambio de cámara: " + e.getMessage(), e);
+                runOnUiThread(() -> Toast.makeText(this, "Error inesperado cambiando cámara", Toast.LENGTH_SHORT).show());
+            } finally {
+                // Permitir nuevos cambios después de un breve delay
+                overlayExecutor.execute(() -> {
+                    try {
+                        Thread.sleep(1000); // Esperar un segundo para estabilizar
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    } finally {
+                        isCameraSwitching = false;
+                        Log.d(TAG, "Cambio de cámara completado");
+                    }
+                });
+            }
         });
 
         findViewById(R.id.card_regresar).setOnClickListener(v -> {
@@ -299,7 +344,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     new String[]{Manifest.permission.CAMERA},
                     CAMERA_PERMISSION_CODE);
         } else {
-            initializeHandLandmarker();
+            initializeHandLandmarkerRobust();
             initializeFaceLandmarker();
             initializeTFLite();
         }
@@ -383,10 +428,14 @@ public class TraducirSenasVoz extends AppCompatActivity {
         synchronized (gestureHistory) {
             gestureHistory.clear();
         }
+        // Resetear estado de detección de manos
+        consecutiveHandLosses = 0;
+        lastHandDetectionTime = 0;
+        isRetryingHandDetection = false;
     }
 
-    // === DETECTOR DE MANOS MEJORADO PARA MÁXIMA PRECISIÓN ===
-    private void initializeHandLandmarker() {
+    // === DETECTOR DE MANOS ULTRA ROBUSTO ===
+    private void initializeHandLandmarkerRobust() {
         // No inicializar si la actividad se está cerrando
         if (isFinishing() || isDestroyed()) {
             Log.d(TAG, "Actividad cerrándose, cancelando inicialización de HandLandmarker");
@@ -397,73 +446,171 @@ public class TraducirSenasVoz extends AppCompatActivity {
             BaseOptions.Builder baseOptionsBuilder = BaseOptions.builder()
                     .setModelAssetPath("hand_landmarker.task");
 
+            // === CONFIGURACIÓN ULTRA ROBUSTA PARA DETECCIÓN DE MANOS ===
             HandLandmarker.HandLandmarkerOptions options = HandLandmarker.HandLandmarkerOptions.builder()
                     .setBaseOptions(baseOptionsBuilder.build())
                     .setRunningMode(RunningMode.LIVE_STREAM)
                     .setNumHands(2)
-                    .setMinHandDetectionConfidence(0.5f)
-                    .setMinHandPresenceConfidence(0.5f)
-                    .setMinTrackingConfidence(0.2f)
-                    .setResultListener(this::onHandLandmarkerResult)
-                    .setErrorListener(this::onHandLandmarkerError)
+                    // CONFIGURACIÓN SUPER AGRESIVA PARA NO PERDER MANOS
+                    .setMinHandDetectionConfidence(0.3f)    // Reducido de 0.5f a 0.3f
+                    .setMinHandPresenceConfidence(0.3f)     // Reducido de 0.5f a 0.3f
+                    .setMinTrackingConfidence(0.1f)         // Reducido de 0.2f a 0.1f
+                    .setResultListener(this::onHandLandmarkerResultRobust)
+                    .setErrorListener(this::onHandLandmarkerErrorRobust)
                     .build();
 
             handLandmarker = HandLandmarker.createFromOptions(this, options);
 
-            Log.d(TAG, "HandLandmarker inicializado correctamente");
+            Log.d(TAG, "HandLandmarker ROBUSTO inicializado correctamente con configuración agresiva");
+
+            // Resetear contadores de pérdida
+            consecutiveHandLosses = 0;
+            lastHandDetectionTime = System.currentTimeMillis();
 
             // Solo iniciar cámara si no se está cerrando la actividad
             if (!isFinishing() && !isDestroyed()) {
-                startCamera();
+                startCameraRobust();
             }
 
         } catch (Exception e) {
             Log.e(TAG, "Error initializing HandLandmarker: ", e);
             if (!isFinishing() && !isDestroyed()) {
-                Toast.makeText(this, "Error initializing hand detection", Toast.LENGTH_SHORT).show();
+                // Intentar reinicialización después de un breve delay
+                overlayExecutor.execute(() -> {
+                    try {
+                        Thread.sleep(500);
+                        if (!isFinishing() && !isDestroyed()) {
+                            initializeHandLandmarkerRobust();
+                        }
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+                Toast.makeText(this, "Reintentando inicializar detección de manos...", Toast.LENGTH_SHORT).show();
             }
         }
     }
 
-    // === CALLBACK MEJORADO PARA MANEJO EQUITATIVO DE AMBAS MANOS ===
-    private void onHandLandmarkerResult(HandLandmarkerResult result, MPImage image) {
+    // === CALLBACK ULTRA ROBUSTO PARA MANOS ===
+    private void onHandLandmarkerResultRobust(HandLandmarkerResult result, MPImage image) {
         // No procesar si la actividad se está cerrando
         if (isFinishing() || isDestroyed()) {
             return;
         }
 
-        if (result == null) {
-            Log.w(TAG, "Resultado de manos nulo recibido");
-            return;
-        }
+        try {
+            if (result == null) {
+                Log.w(TAG, "Resultado de manos nulo recibido");
+                handleHandLoss();
+                return;
+            }
 
-        if (result.landmarks().isEmpty()) {
-            Log.d(TAG, "No se detectaron manos en este frame");
-        } else {
-            int numManos = result.landmarks().size();
-            Log.d(TAG, "Detectadas " + numManos + " mano(s) con igual prioridad");
+            if (result.landmarks().isEmpty()) {
+                Log.d(TAG, "No se detectaron manos en este frame");
+                handleHandLoss();
+            } else {
+                // MANOS DETECTADAS EXITOSAMENTE
+                int numManos = result.landmarks().size();
+                Log.d(TAG, "DETECCIÓN EXITOSA: " + numManos + " mano(s) detectadas");
 
-            for (int i = 0; i < numManos; i++) {
-                List<NormalizedLandmark> landmarks = result.landmarks().get(i);
-                if (landmarks.size() == 21) {
-                    Log.d(TAG, "Mano " + (i+1) + ": 21 landmarks válidos detectados");
-                } else {
-                    Log.w(TAG, "Mano " + (i+1) + ": landmarks incompletos (" + landmarks.size() + "/21)");
+                // Resetear contadores de pérdida
+                consecutiveHandLosses = 0;
+                lastHandDetectionTime = System.currentTimeMillis();
+                isRetryingHandDetection = false;
+
+                // Validar calidad de landmarks
+                int manosValidas = 0;
+                for (int i = 0; i < numManos; i++) {
+                    List<NormalizedLandmark> landmarks = result.landmarks().get(i);
+                    if (landmarks.size() == 21) {
+                        manosValidas++;
+                        Log.d(TAG, "Mano " + (i+1) + ": 21 landmarks válidos detectados");
+                    } else {
+                        Log.w(TAG, "Mano " + (i+1) + ": landmarks incompletos (" + landmarks.size() + "/21)");
+                    }
+                }
+
+                if (manosValidas > 0) {
+                    Log.d(TAG, "Total de manos válidas: " + manosValidas + "/" + numManos);
                 }
             }
-        }
 
-        latestHandResult = result;
-        needsOverlayUpdate = true;
-        updateOverlayBitmap();
+            latestHandResult = result;
+            needsOverlayUpdate = true;
+            updateOverlayBitmap();
+
+        } catch (Exception e) {
+            Log.e(TAG, "Error procesando resultado de manos: " + e.getMessage(), e);
+            handleHandLoss();
+        }
     }
 
-    private void onHandLandmarkerError(RuntimeException error) {
-        Log.e(TAG, "Error crítico en detección de manos: " + error.getMessage());
-        Log.e(TAG, "Reintentando detección en próximo frame...");
+    // === MANEJO ROBUSTO DE PÉRDIDA DE MANOS ===
+    private void handleHandLoss() {
+        consecutiveHandLosses++;
+        long currentTime = System.currentTimeMillis();
 
-        // No resetear el detector, solo loggear el error para debugging
-        // El sistema continuará intentando en el siguiente frame
+        Log.w(TAG, "Pérdida de manos detectada. Consecutivas: " + consecutiveHandLosses);
+
+        // Si hemos perdido las manos por mucho tiempo, intentar reconfigurar
+        if (consecutiveHandLosses >= MAX_HAND_LOSSES &&
+                (currentTime - lastHandDetectionTime) > HAND_DETECTION_TIMEOUT_MS &&
+                !isRetryingHandDetection) {
+
+            Log.w(TAG, "INICIANDO RECUPERACIÓN DE DETECCIÓN DE MANOS");
+            isRetryingHandDetection = true;
+
+            overlayExecutor.execute(() -> {
+                try {
+                    Thread.sleep(100); // Breve pausa
+                    if (!isFinishing() && !isDestroyed() && handLandmarker != null) {
+                        Log.d(TAG, "Intentando recuperar detección de manos...");
+                        // No reinicializar completamente, solo resetear estado
+                        consecutiveHandLosses = 0;
+                        lastHandDetectionTime = System.currentTimeMillis();
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    isRetryingHandDetection = false;
+                }
+            });
+        }
+    }
+
+    private void onHandLandmarkerErrorRobust(RuntimeException error) {
+        Log.e(TAG, "Error crítico en detección de manos: " + error.getMessage(), error);
+
+        // Incrementar contador de pérdidas por error
+        handleHandLoss();
+
+        // Si el error es persistente, intentar reinicialización
+        if (consecutiveHandLosses >= MAX_HAND_LOSSES * 2 && !isRetryingHandDetection) {
+            Log.e(TAG, "ERRORES PERSISTENTES - REINICIALIZANDO DETECTOR DE MANOS");
+            isRetryingHandDetection = true;
+
+            overlayExecutor.execute(() -> {
+                try {
+                    Thread.sleep(500);
+                    if (!isFinishing() && !isDestroyed()) {
+                        try {
+                            if (handLandmarker != null) {
+                                handLandmarker.close();
+                                handLandmarker = null;
+                            }
+                            Thread.sleep(200);
+                            initializeHandLandmarkerRobust();
+                        } catch (Exception reinitException) {
+                            Log.e(TAG, "Error en reinicialización: " + reinitException.getMessage(), reinitException);
+                        }
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    isRetryingHandDetection = false;
+                }
+            });
+        }
     }
 
     private void initializeFaceLandmarker() {
@@ -571,7 +718,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
                     overlayCanvas.drawBitmap(latestBitmap, 0, 0, null);
 
                     // Dibujar landmarks de mano de forma optimizada
-                    drawHandLandmarks(overlayCanvas);
+                    drawHandLandmarksRobust(overlayCanvas);
 
                     // Dibujar landmarks de cara de forma optimizada
                     drawFaceLandmarks(overlayCanvas);
@@ -592,9 +739,13 @@ public class TraducirSenasVoz extends AppCompatActivity {
         });
     }
 
-    // === DIBUJO MEJORADO CON PRIORIDAD EQUITATIVA PARA AMBAS MANOS ===
-    private void drawHandLandmarks(Canvas canvas) {
+    // === DIBUJO MEJORADO CON INFORMACIÓN DE ESTADO DE DETECCIÓN ===
+    private void drawHandLandmarksRobust(Canvas canvas) {
         HandLandmarkerResult handResult = latestHandResult;
+
+        // Dibujar estado de detección
+        drawDetectionStatus(canvas);
+
         if (handResult != null && !handResult.landmarks().isEmpty()) {
 
             // Colores diferenciados para cada mano (pero con igual importancia visual)
@@ -649,6 +800,28 @@ public class TraducirSenasVoz extends AppCompatActivity {
         }
     }
 
+    // === NUEVO MÉTODO PARA MOSTRAR ESTADO DE DETECCIÓN ===
+    private void drawDetectionStatus(Canvas canvas) {
+        Paint statusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        statusPaint.setTextSize(24f);
+
+        String statusText;
+        if (latestHandResult != null && !latestHandResult.landmarks().isEmpty()) {
+            statusPaint.setColor(Color.GREEN);
+            statusText = "✓ Manos detectadas: " + latestHandResult.landmarks().size();
+        } else {
+            statusPaint.setColor(Color.RED);
+            statusText = "⚠ Buscando manos... (" + consecutiveHandLosses + "/" + MAX_HAND_LOSSES + ")";
+        }
+
+        if (isRetryingHandDetection) {
+            statusPaint.setColor(Color.YELLOW);
+            statusText = "🔄 Recuperando detección...";
+        }
+
+        canvas.drawText(statusText, 30, canvas.getHeight() - 30, statusPaint);
+    }
+
     // Métodos auxiliares para crear paints consistentes
     private Paint createHandPaint(int color) {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -692,7 +865,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
     private void processGesture(Canvas canvas, long currentTime) {
         float[] inputVector = createInputVector(latestHandResult, latestFaceResult);
 
-        // === SOLO PROCESA SI HAY MANOS Y CARA DETECTADAS ===
+        // === PROCESAMIENTO MÁS FLEXIBLE PARA DETECCIÓN ROBUSTA ===
         boolean hayManos = (latestHandResult != null && !latestHandResult.landmarks().isEmpty());
         boolean hayCara = (latestFaceResult != null &&
                 latestFaceResult.faceLandmarks() != null &&
@@ -886,7 +1059,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
         }
     }
 
-    // === CREACIÓN DE VECTOR DE ENTRADA MEJORADO PARA AMBAS MANOS ===
+    // === CREACIÓN DE VECTOR DE ENTRADA MEJORADA ===
     private float[] createInputVector(HandLandmarkerResult handResult, FaceLandmarkerResult faceResult) {
         List<Float> inputList = new ArrayList<>();
 
@@ -1087,103 +1260,135 @@ public class TraducirSenasVoz extends AppCompatActivity {
         return new Pair<>(detectedLabel, maxConfidence);
     }
 
-    private void startCamera() {
+    // === INICIO DE CÁMARA ROBUSTO ===
+    private void startCameraRobust() {
         // No iniciar cámara si la actividad se está cerrando
         if (isFinishing() || isDestroyed()) {
             Log.d(TAG, "Actividad cerrándose, cancelando inicio de cámara");
             return;
         }
 
-        ListenableFuture<ProcessCameraProvider> cameraProviderFuture =
-                ProcessCameraProvider.getInstance(this);
+        try {
+            ListenableFuture<ProcessCameraProvider> cameraProviderFuture =
+                    ProcessCameraProvider.getInstance(this);
 
-        cameraProviderFuture.addListener(() -> {
-            try {
-                // Verificar nuevamente si la actividad sigue activa
-                if (isFinishing() || isDestroyed()) {
-                    Log.d(TAG, "Actividad cerrada durante inicialización de cámara");
-                    return;
-                }
-
-                ProcessCameraProvider cameraProvider = cameraProviderFuture.get();
-
-                Preview preview = new Preview.Builder()
-                        .setTargetResolution(new Size(TARGET_WIDTH, TARGET_HEIGHT))
-                        .build();
-
-                preview.setSurfaceProvider(previewView.getSurfaceProvider());
-
-                ImageAnalysis imageAnalysis = new ImageAnalysis.Builder()
-                        .setTargetResolution(new Size(TARGET_WIDTH, TARGET_HEIGHT))
-                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                        .build();
-
-                imageAnalysis.setAnalyzer(cameraExecutor, this::analyzeImage);
-
-                // Limpiar bindings anteriores de forma segura
+            cameraProviderFuture.addListener(() -> {
                 try {
-                    cameraProvider.unbindAll();
+                    // Verificar nuevamente si la actividad sigue activa
+                    if (isFinishing() || isDestroyed()) {
+                        Log.d(TAG, "Actividad cerrada durante inicialización de cámara");
+                        return;
+                    }
+
+                    ProcessCameraProvider cameraProvider = cameraProviderFuture.get();
+
+                    Preview preview = new Preview.Builder()
+                            .setTargetResolution(new Size(TARGET_WIDTH, TARGET_HEIGHT))
+                            .build();
+
+                    preview.setSurfaceProvider(previewView.getSurfaceProvider());
+
+                    ImageAnalysis imageAnalysis = new ImageAnalysis.Builder()
+                            .setTargetResolution(new Size(TARGET_WIDTH, TARGET_HEIGHT))
+                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                            .build();
+
+                    imageAnalysis.setAnalyzer(cameraExecutor, this::analyzeImageRobust);
+
+                    // Limpiar bindings anteriores de forma segura
+                    try {
+                        cameraProvider.unbindAll();
+                        Log.d(TAG, "Bindings anteriores limpiados");
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error unbinding camera: " + e.getMessage());
+                    }
+
+                    cameraProvider.bindToLifecycle(this, cameraSelector, preview, imageAnalysis);
+                    Log.d(TAG, "Cámara ROBUSTA iniciada correctamente");
+
+                } catch (ExecutionException | InterruptedException e) {
+                    Log.e(TAG, "Error starting camera: ", e);
+                    // Reintentar después de un delay
+                    overlayExecutor.execute(() -> {
+                        try {
+                            Thread.sleep(1000);
+                            if (!isFinishing() && !isDestroyed()) {
+                                startCameraRobust();
+                            }
+                        } catch (InterruptedException ie) {
+                            Thread.currentThread().interrupt();
+                        }
+                    });
                 } catch (Exception e) {
-                    Log.e(TAG, "Error unbinding camera: " + e.getMessage());
+                    Log.e(TAG, "Error inesperado en startCameraRobust: ", e);
                 }
+            }, ContextCompat.getMainExecutor(this));
 
-                cameraProvider.bindToLifecycle(this, cameraSelector, preview, imageAnalysis);
-                Log.d(TAG, "Cámara iniciada correctamente");
+        } catch (Exception e) {
+            Log.e(TAG, "Error obteniendo CameraProvider: " + e.getMessage(), e);
+        }
+    }
 
-            } catch (ExecutionException | InterruptedException e) {
-                Log.e(TAG, "Error starting camera: ", e);
-            } catch (Exception e) {
-                Log.e(TAG, "Error inesperado en startCamera: ", e);
-            }
-        }, ContextCompat.getMainExecutor(this));
+    private void startCamera() {
+        startCameraRobust();
     }
 
     private Bitmap imageProxyToBitmap(ImageProxy imageProxy) {
-        ImageProxy.PlaneProxy[] planes = imageProxy.getPlanes();
-        ByteBuffer yBuffer = planes[0].getBuffer();
-        ByteBuffer uBuffer = planes[1].getBuffer();
-        ByteBuffer vBuffer = planes[2].getBuffer();
+        try {
+            ImageProxy.PlaneProxy[] planes = imageProxy.getPlanes();
+            ByteBuffer yBuffer = planes[0].getBuffer();
+            ByteBuffer uBuffer = planes[1].getBuffer();
+            ByteBuffer vBuffer = planes[2].getBuffer();
 
-        int ySize = yBuffer.remaining();
-        int uSize = uBuffer.remaining();
-        int vSize = vBuffer.remaining();
+            int ySize = yBuffer.remaining();
+            int uSize = uBuffer.remaining();
+            int vSize = vBuffer.remaining();
 
-        byte[] nv21 = new byte[ySize + uSize + vSize];
-        yBuffer.get(nv21, 0, ySize);
-        byte[] uBytes = new byte[uSize];
-        byte[] vBytes = new byte[vSize];
-        uBuffer.get(uBytes);
-        vBuffer.get(vBytes);
+            byte[] nv21 = new byte[ySize + uSize + vSize];
+            yBuffer.get(nv21, 0, ySize);
+            byte[] uBytes = new byte[uSize];
+            byte[] vBytes = new byte[vSize];
+            uBuffer.get(uBytes);
+            vBuffer.get(vBytes);
 
-        for (int i = 0; i < uSize; i++) {
-            nv21[ySize + (i * 2)] = vBytes[i];
-            nv21[ySize + (i * 2) + 1] = uBytes[i];
+            for (int i = 0; i < uSize; i++) {
+                nv21[ySize + (i * 2)] = vBytes[i];
+                nv21[ySize + (i * 2) + 1] = uBytes[i];
+            }
+
+            YuvImage yuvImage = new YuvImage(nv21, ImageFormat.NV21,
+                    imageProxy.getWidth(), imageProxy.getHeight(), null);
+
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            yuvImage.compressToJpeg(
+                    new Rect(0, 0, imageProxy.getWidth(), imageProxy.getHeight()),
+                    100,
+                    out
+            );
+
+            byte[] jpegBytes = out.toByteArray();
+            Bitmap bitmap = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.length);
+
+            if (bitmap == null) {
+                Log.e(TAG, "Error: bitmap nulo después de decodificar");
+                return null;
+            }
+
+            Matrix matrix = new Matrix();
+            matrix.postRotate(imageProxy.getImageInfo().getRotationDegrees());
+            if (isFrontCamera) {
+                matrix.postScale(-1f, 1f);
+            }
+
+            return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+        } catch (Exception e) {
+            Log.e(TAG, "Error convirtiendo ImageProxy a Bitmap: " + e.getMessage(), e);
+            return null;
         }
-
-        YuvImage yuvImage = new YuvImage(nv21, ImageFormat.NV21,
-                imageProxy.getWidth(), imageProxy.getHeight(), null);
-
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        yuvImage.compressToJpeg(
-                new Rect(0, 0, imageProxy.getWidth(), imageProxy.getHeight()),
-                100,
-                out
-        );
-
-        byte[] jpegBytes = out.toByteArray();
-        Bitmap bitmap = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.length);
-
-        Matrix matrix = new Matrix();
-        matrix.postRotate(imageProxy.getImageInfo().getRotationDegrees());
-        if (isFrontCamera) {
-            matrix.postScale(-1f, 1f);
-        }
-
-        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
     }
 
-    // === ANÁLISIS DE IMAGEN MEJORADO PARA MEJOR DETECCIÓN ===
-    private void analyzeImage(@NonNull ImageProxy imageProxy) {
+    // === ANÁLISIS DE IMAGEN ULTRA ROBUSTO ===
+    private void analyzeImageRobust(@NonNull ImageProxy imageProxy) {
         // No procesar si la actividad se está cerrando o ya hay procesamiento
         if (isProcessing || isFinishing() || isDestroyed()) {
             imageProxy.close();
@@ -1204,12 +1409,22 @@ public class TraducirSenasVoz extends AppCompatActivity {
 
             long timestamp = imageProxy.getImageInfo().getTimestamp();
 
-            // Solo procesar si los detectores están disponibles y la actividad activa
-            if (handLandmarker != null && !isFinishing() && !isDestroyed()) {
-                handLandmarker.detectAsync(mpImage, timestamp);
+            // Procesar con detectores si están disponibles
+            try {
+                if (handLandmarker != null && !isFinishing() && !isDestroyed()) {
+                    handLandmarker.detectAsync(mpImage, timestamp);
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Error en detección de manos: " + e.getMessage(), e);
+                handleHandLoss();
             }
-            if (faceLandmarker != null && !isFinishing() && !isDestroyed()) {
-                faceLandmarker.detectAsync(mpImage, timestamp);
+
+            try {
+                if (faceLandmarker != null && !isFinishing() && !isDestroyed()) {
+                    faceLandmarker.detectAsync(mpImage, timestamp);
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Error en detección de cara: " + e.getMessage(), e);
             }
 
         } catch (Exception e) {
@@ -1218,6 +1433,10 @@ public class TraducirSenasVoz extends AppCompatActivity {
             imageProxy.close();
             isProcessing = false;
         }
+    }
+
+    private void analyzeImage(@NonNull ImageProxy imageProxy) {
+        analyzeImageRobust(imageProxy);
     }
 
     private void registrarTraduccion(String tipo, String textoEntrada, String textoSalida) {
@@ -1266,7 +1485,7 @@ public class TraducirSenasVoz extends AppCompatActivity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == CAMERA_PERMISSION_CODE) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                initializeHandLandmarker();
+                initializeHandLandmarkerRobust();
             } else {
                 Toast.makeText(this, "Camera permission is required", Toast.LENGTH_SHORT).show();
                 finish();
