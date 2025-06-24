@@ -84,7 +84,6 @@ public class TraducirVozSenas extends AppCompatActivity {
         // Configurar el comportamiento cuando un video termina
         videoView.setOnCompletionListener(mp -> reproducirSiguienteEnCola());
     }
-
     private void mostrarListaDePalabras() {
         try {
             String[] archivos = getAssets().list("CLASES");
