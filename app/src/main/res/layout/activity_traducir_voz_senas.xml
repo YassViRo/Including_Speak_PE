@@ -57,61 +57,86 @@
         android:background="#801C1C1C"
         android:padding="10dp"
         app:layout_constraintTop_toBottomOf="@id/video_container"
-        app:layout_constraintBottom_toTopOf="@id/card_microfono"
+        app:layout_constraintBottom_toTopOf="@id/bottom_buttons_layout"
         android:layout_marginTop="8dp"
         android:layout_marginBottom="8dp"/>
 
-    <!-- Botón VERDE traducir -->
-    <androidx.cardview.widget.CardView
-        android:id="@+id/card_microfono"
+    <!-- BLOQUE FINAL DE BOTONES ABAJO -->
+    <LinearLayout
+        android:id="@+id/bottom_buttons_layout"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintBottom_toTopOf="@id/bottom_buttons_container"
-        android:layout_marginStart="24dp"
-        android:layout_marginEnd="24dp"
-        android:layout_marginBottom="8dp"
-        app:cardCornerRadius="16dp"
-        app:cardElevation="4dp"
-        android:backgroundTint="@android:color/transparent">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:padding="16dp"
-            android:background="#42B977">
-
-            <ImageView
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:src="@drawable/ic_microfono"
-                android:contentDescription="@string/app_name"
-                android:layout_marginEnd="12dp"/>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Presiona aquí para&#10;empezar a traducir voz a señas"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:textSize="18sp"/>
-        </LinearLayout>
-    </androidx.cardview.widget.CardView>
-
-    <!-- CONTENEDOR: sólo uno de los dos botones (regresar/cancelar) se ve -->
-    <FrameLayout
-        android:id="@+id/bottom_buttons_container"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:orientation="vertical"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         android:layout_marginStart="24dp"
         android:layout_marginEnd="24dp"
         android:layout_marginBottom="24dp">
+
+        <!-- Botón VERDE traducir -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/card_microfono"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:cardCornerRadius="16dp"
+            android:padding="8dp"
+            app:cardElevation="4dp"
+            android:layout_marginBottom="8dp"
+            android:backgroundTint="@android:color/transparent">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:padding="8dp"
+                android:background="#42B977">
+
+                <ImageView
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:src="@drawable/ic_microfono"
+                    android:contentDescription="@string/app_name"
+                    android:layout_marginEnd="12dp"/>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Presiona aquí para&#10;empezar a traducir voz a señas"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:textSize="18sp"/>
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
+        <!-- Botón VER PALABRAS -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/card_ver_palabras"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="4dp"
+            android:layout_marginBottom="8dp"
+            android:backgroundTint="@android:color/transparent">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center"
+                android:padding="8dp"
+                android:background="#2179B8">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Ver palabras"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:textSize="18sp"/>
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
 
         <!-- Botón REGRESAR gris (por defecto visible) -->
         <androidx.cardview.widget.CardView
@@ -128,7 +153,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:padding="16dp"
+                android:padding="8dp"
                 android:background="#CCCCCC">
 
                 <ImageView
@@ -162,7 +187,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:padding="16dp"
+                android:padding="8dp"
                 android:background="#EF5C62">
 
                 <ImageView
@@ -181,6 +206,5 @@
                     android:textSize="18sp"/>
             </LinearLayout>
         </androidx.cardview.widget.CardView>
-    </FrameLayout>
-
+    </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

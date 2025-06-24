@@ -51,6 +51,7 @@ public class TraducirVozSenas extends AppCompatActivity {
     // === Variables de control de la lógica ===
     private Queue<String> videosPorReproducir = new LinkedList<>(); // Cola de videos a reproducir
     private String fraseReconocidaCompleta = ""; // Frase completa reconocida de la voz
+    private CardView cardVerPalabras;
 
     // Runnable para limpiar el mensaje después de un tiempo
     private final Runnable limpiarMensajeRunnable = () -> fraseText.setText("");
@@ -77,8 +78,39 @@ public class TraducirVozSenas extends AppCompatActivity {
         cardRegresar.setVisibility(View.VISIBLE);
         cardCancelar.setVisibility(View.GONE);
 
+        cardVerPalabras = findViewById(R.id.card_ver_palabras);
+        cardVerPalabras.setOnClickListener(v -> mostrarListaDePalabras());
+
         // Configurar el comportamiento cuando un video termina
         videoView.setOnCompletionListener(mp -> reproducirSiguienteEnCola());
+    }
+
+    private void mostrarListaDePalabras() {
+        try {
+            String[] archivos = getAssets().list("CLASES");
+            ArrayList<String> palabras = new ArrayList<>();
+            if (archivos != null) {
+                for (String archivo : archivos) {
+                    if (archivo.endsWith(".mp4")) {
+                        String nombre = archivo.substring(0, archivo.length() - 4); // quitar ".mp4"
+                        palabras.add(nombre);
+                    }
+                }
+            }
+            if (palabras.isEmpty()) palabras.add("No hay palabras.");
+            // Ordenar alfabéticamente si quieres
+            java.util.Collections.sort(palabras);
+
+            // Mostrar en un AlertDialog
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Palabras disponibles")
+                    .setItems(palabras.toArray(new String[0]), null)
+                    .setPositiveButton("Cerrar", null)
+                    .show();
+
+        } catch (Exception e) {
+            Toast.makeText(this, "No se pudieron cargar las palabras.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     // Función que elimina acentos/tildes de los textos reconocidos para hacer coincidir con los archivos de los videos
