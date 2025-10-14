@@ -53,6 +53,8 @@ public class TraducirVozSenas extends AppCompatActivity {
     private String fraseReconocidaCompleta = ""; // Frase completa reconocida de la voz
     private CardView cardVerPalabras;
 
+
+
     // Runnable para limpiar el mensaje después de un tiempo
     private final Runnable limpiarMensajeRunnable = () -> fraseText.setText("");
 
@@ -220,6 +222,7 @@ public class TraducirVozSenas extends AppCompatActivity {
     }
 
     // === Lógica para reproducir los videos de forma secuencial ===
+    // === Lógica para reproducir los videos de forma secuencial ===
     private void reproducirSiguienteEnCola() {
         if (videosPorReproducir.isEmpty()) {
             labelPalabraActual.setVisibility(View.GONE);
@@ -230,19 +233,34 @@ public class TraducirVozSenas extends AppCompatActivity {
             }
             videoView.stopPlayback();
             videoView.setBackgroundColor(0xFF000000);
-            cardCancelar.setVisibility(View.GONE);
-            cardRegresar.setVisibility(View.VISIBLE);
+
+            // Ocultar y mostrar botones al finalizar
+            runOnUiThread(() -> {
+                cardCancelar.setVisibility(View.GONE); // Ocultar el botón "Cancelar" después de terminar
+                cardRegresar.setVisibility(View.VISIBLE); // Mostrar "Regresar"
+                // Hacer visibles los botones de inicio y ver palabras después de la reproducción
+                cardMicrofono.setVisibility(View.VISIBLE);   // Mostrar "Presiona aquí para..."
+                cardVerPalabras.setVisibility(View.VISIBLE); // Mostrar "Ver palabras"
+            });
+
             fraseText.postDelayed(limpiarMensajeRunnable, 3000);
             return;
         }
 
-        cardCancelar.setVisibility(View.VISIBLE);
-        cardRegresar.setVisibility(View.GONE);
+        // Ocultar los botones mientras el video se reproduce
+        runOnUiThread(() -> {
+            cardCancelar.setVisibility(View.VISIBLE); // Mostrar "Cancelar"
+            cardRegresar.setVisibility(View.GONE);   // Ocultar "Regresar"
+            cardVerPalabras.setVisibility(View.GONE); // Ocultar "Ver palabras"
+            cardMicrofono.setVisibility(View.GONE);   // Ocultar "Presiona aquí para..."
+        });
 
         String palabra = videosPorReproducir.poll();
         videoView.setBackgroundColor(0x00000000); // Fondo transparente
         reproducirVideoParaPalabra(palabra);
     }
+
+
 
     // === Método que carga y reproduce el video desde los assets ===
     private void reproducirVideoParaPalabra(String palabra) {
